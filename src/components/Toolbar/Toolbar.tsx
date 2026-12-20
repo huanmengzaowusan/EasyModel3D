@@ -1,4 +1,6 @@
+import { isCommandAvailable, describeUnavailableReason } from '../../core/commands/availability';
 import { getCommand, PLANNED_BADGE_TEXT, type CommandId } from '../../core/commands/registry';
+import { useHistoryStore } from '../../stores/historyStore';
 import { useUiStore } from '../../stores/uiStore';
 import { TOOLBAR_GROUPS, type ToolbarItemConfig } from './toolbarConfig';
 import './Toolbar.css';
@@ -10,6 +12,10 @@ export interface ToolbarProps {
 export function Toolbar({ onCommand }: ToolbarProps) {
   const activeTool = useUiStore((state) => state.activeTool);
   const setActiveTool = useUiStore((state) => state.setActiveTool);
+  // 撤销 / 重做的可用状态来自历史栈，快照变化时按钮实时启用或禁用。
+  const canUndo = useHistoryStore((state) => state.canUndo);
+  const canRedo = useHistoryStore((state) => state.canRedo);
+  const availability = { canUndo, canRedo };
 
   return (
     <div className="em-toolbar" role="toolbar" aria-label="工具栏" data-testid="toolbar">
@@ -21,6 +27,7 @@ export function Toolbar({ onCommand }: ToolbarProps) {
               key={item.id}
               item={item}
               isActive={item.kind === 'tool' && item.tool === activeTool}
+              availability={availability}
               onCommand={onCommand}
               onSelectTool={setActiveTool}
             />
@@ -34,11 +41,18 @@ export function Toolbar({ onCommand }: ToolbarProps) {
 interface ToolbarButtonProps {
   item: ToolbarItemConfig;
   isActive: boolean;
+  availability: { canUndo: boolean; canRedo: boolean };
   onCommand: (commandId: CommandId) => void;
   onSelectTool: (tool: NonNullable<ToolbarItemConfig['tool']>) => void;
 }
 
-function ToolbarButton({ item, isActive, onCommand, onSelectTool }: ToolbarButtonProps) {
+function ToolbarButton({
+  item,
+  isActive,
+  availability,
+  onCommand,
+  onSelectTool,
+}: ToolbarButtonProps) {
   const Icon = item.icon;
 
   if (item.kind === 'tool') {
@@ -58,16 +72,20 @@ function ToolbarButton({ item, isActive, onCommand, onSelectTool }: ToolbarButto
   }
 
   const command = getCommand(item.commandId!);
-  const enabled = command.status === 'implemented';
+  const enabled = isCommandAvailable(item.commandId!, availability);
+  const unavailableReason = describeUnavailableReason(item.commandId!, availability);
   return (
     <button
       type="button"
       className={'em-toolbar__button' + (enabled ? '' : ' em-toolbar__button--disabled')}
       aria-disabled={!enabled}
+      disabled={!enabled}
+      data-testid={'toolbar-' + item.id}
       data-tooltip={
         enabled
           ? command.description
-          : command.description + '（预计 ' + command.phase + ' 实现，当前不可用）'
+          : unavailableReason ||
+            command.description + '（预计 ' + command.phase + ' 实现，当前不可用）'
       }
       onClick={() => {
         if (enabled) {
@@ -77,7 +95,9 @@ function ToolbarButton({ item, isActive, onCommand, onSelectTool }: ToolbarButto
     >
       <Icon size={16} />
       <span className="em-toolbar__label">{item.label}</span>
-      {enabled ? null : <span className="em-toolbar__badge">{PLANNED_BADGE_TEXT}</span>}
+      {enabled || command.status === 'implemented' ? null : (
+        <span className="em-toolbar__badge">{PLANNED_BADGE_TEXT}</span>
+      )}
     </button>
   );
 }

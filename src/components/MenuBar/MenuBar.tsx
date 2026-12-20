@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { describeUnavailableReason, isCommandAvailable } from '../../core/commands/availability';
 import { getCommand, PLANNED_BADGE_TEXT, type CommandId } from '../../core/commands/registry';
+import { useHistoryStore } from '../../stores/historyStore';
 import { useProjectStore } from '../../stores/projectStore';
 import { MENUS, type MenuItemConfig } from './menuConfig';
 import './MenuBar.css';
@@ -108,6 +110,10 @@ interface MenuItemsProps {
 
 function MenuItems({ items, onSelect, onOpenRecent }: MenuItemsProps) {
   const recentProjects = useProjectStore((state) => state.recentProjects);
+  // 撤销 / 重做的可用状态来自历史栈。
+  const canUndo = useHistoryStore((state) => state.canUndo);
+  const canRedo = useHistoryStore((state) => state.canRedo);
+  const availability = { canUndo, canRedo };
 
   return (
     <>
@@ -143,13 +149,15 @@ function MenuItems({ items, onSelect, onOpenRecent }: MenuItemsProps) {
           );
         }
         const command = getCommand(item.commandId);
-        const enabled = command.status === 'implemented';
+        const enabled = isCommandAvailable(item.commandId, availability);
+        const unavailableReason = describeUnavailableReason(item.commandId, availability);
         return (
           <li key={item.commandId} role="none">
             <button
               type="button"
               role="menuitem"
               aria-disabled={!enabled}
+              disabled={!enabled}
               className={'em-menu__item' + (enabled ? '' : ' em-menu__item--disabled')}
               onClick={() => {
                 if (enabled) {
@@ -159,7 +167,8 @@ function MenuItems({ items, onSelect, onOpenRecent }: MenuItemsProps) {
               title={
                 enabled
                   ? command.description
-                  : command.description + '（预计 ' + command.phase + ' 实现，当前不可用）'
+                  : unavailableReason ||
+                    command.description + '（预计 ' + command.phase + ' 实现，当前不可用）'
               }
             >
               <span className="em-menu__item-label">{command.label}</span>

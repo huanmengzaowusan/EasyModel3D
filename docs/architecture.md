@@ -175,9 +175,34 @@ preload 受控 API（window.em3d.project）
 
 详细决策见 [ADR-0007](decisions/ADR-0007-工程文件持久化与原子写入.md)。
 
-## 12. 后续阶段规划
+## 12. 编辑历史分层（阶段 6）
 
-- 阶段 6：建立 Command 接口与撤销 / 重做历史栈，届时本阶段的编辑才可回退。
+```text
+工具栏 / 菜单 / 快捷键 / 属性面板 / 模型树 / 视口变换手柄
+        ↓
+modelingService / selectionService（应用服务）
+        ↓  historyService.execute(command)
+CommandHistory（撤销栈 + 重做栈，线性，容量上限 100）
+        ↓  command.execute() / command.undo()
+CommandContext（对象列表 / 选中状态 / 未保存标记）
+        ↓
+useDocumentStore.document.objects  ← 唯一数据源
+```
+
+- `src/core/history/` 为纯领域模块：命令接口、历史栈与六类具体命令，
+  不依赖 React、Zustand 与 Three.js，可独立单测。
+- 界面层不得直接构造命令：所有文档修改经建模 / 选择服务登记到历史栈，
+  由历史栈统一负责执行、撤销与重做。
+- 命令只按对象 ID 精确回写文档，不整体替换工程元信息；
+  文档状态新增 `replaceObjects` 作为命令系统的唯一写入入口。
+- 合并策略：一次拖拽（mouseDown → mouseUp）内的连续变换合并为一步，
+  属性面板的每次提交独立成步。
+- 历史不写入工程文件：新建 / 打开工程时清空历史，保存工程时保留历史。
+
+详细决策见 [ADR-0008](decisions/ADR-0008-撤销重做与命令系统.md)。
+
+## 13. 后续阶段规划
+
 - 阶段 7：材料库与体积 / 面积 / 质量计算，材料快照写入工程的 `materials` 段。
 - 阶段 8：所有几何内核调用经 `GeometryKernelAdapter`，UI 组件不得直连内核 API。
 - 阶段 12：工程格式随几何 / 网格 / 求解数据扩展，届时新增 manifest 段与迁移规则。

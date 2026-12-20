@@ -21,7 +21,9 @@ import {
   type ModelObject,
   type PrimitiveType,
 } from '../../core/types/document';
+import { selectionService } from '../../modules/selection/selectionService';
 import { useDocumentStore } from '../../stores/documentStore';
+import { useUiStore } from '../../stores/uiStore';
 import './ModelTree.css';
 
 const GROUP_ICONS: Record<string, LucideIcon> = {
@@ -49,13 +51,21 @@ export function ModelTree() {
   const document = useDocumentStore((state) => state.document);
   const selectedObjectId = useDocumentStore((state) => state.selectedObjectId);
   const selectObject = useDocumentStore((state) => state.selectObject);
-  const toggleObjectVisibility = useDocumentStore((state) => state.toggleObjectVisibility);
+  const setStatusMessage = useUiStore((state) => state.setStatusMessage);
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
 
   const grouped = useMemo(() => groupObjectsByKind(document.objects), [document.objects]);
 
   const toggleGroup = (groupId: string) => {
     setCollapsedGroups((previous) => ({ ...previous, [groupId]: !previous[groupId] }));
+  };
+
+  /** 显隐切换：走可撤销命令，隐藏 / 显示都可以回退。 */
+  const handleToggleVisibility = (objectId: string) => {
+    const result = selectionService.toggleVisibility(objectId);
+    if (!result.ok) {
+      setStatusMessage(result.errors.join('；'), 'warning');
+    }
   };
 
   return (
@@ -126,7 +136,7 @@ export function ModelTree() {
                                     aria-label={(object.visible ? '隐藏 ' : '显示 ') + object.name}
                                     aria-pressed={object.visible}
                                     data-testid={'model-tree-visibility-' + object.id}
-                                    onClick={() => toggleObjectVisibility(object.id)}
+                                    onClick={() => handleToggleVisibility(object.id)}
                                   >
                                     {object.visible ? <Eye size={13} /> : <EyeOff size={13} />}
                                   </button>

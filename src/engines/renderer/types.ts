@@ -55,4 +55,8 @@ export interface ViewportEngineOptions {
   onHover?: (objectId: string | null) => void;
   /** 变换手柄回调：拖动过程中把新的变换写回工程文档。 */
   onTransformChange?: (objectId: string, transform: Transform3D) => void;
+  /** 变换手柄开始拖动：用于把一次连续拖拽合并为一步历史。 */
+  onTransformStart?: (objectId: string) => void;
+  /** 变换手柄结束拖动：一次连续拖拽到此结束。 */
+  onTransformEnd?: (objectId: string) => void;
 }

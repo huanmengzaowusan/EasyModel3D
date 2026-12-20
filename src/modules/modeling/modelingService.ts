@@ -4,10 +4,14 @@
  * 界面层（工具栏、菜单、快捷键）只能通过它创建模型对象，
  * 不得直接操作 Three.js 场景或工程文档。
  *
- * 调用链：界面 -> ModelingService -> 领域命令 -> ProjectDocument -> 视口同步。
+ * 调用链：界面 -> ModelingService -> 领域命令 -> 历史栈 -> ProjectDocument -> 视口同步。
  * 文档是唯一数据源：写入文档后，模型树与三维视口都从文档派生，因此天然保持一致。
+ *
+ * 阶段 6 起，所有创建动作都通过可撤销命令登记，
+ * 因此「创建 → 撤销 → 重做」与普通编辑共享同一套历史机制。
  */
 
+import { CreateObjectCommand } from '../../core/history/commands';
 import {
   createPrimitiveCommand,
   type CreatePrimitiveInput,
@@ -19,6 +23,7 @@ import {
   type PrimitiveType,
 } from '../../core/types/document';
 import { useDocumentStore } from '../../stores/documentStore';
+import { historyService } from '../history/historyService';
 
 /** 建模操作结果。 */
 export interface ModelingResult {
@@ -53,13 +58,11 @@ export const modelingService = {
       return fail(result.errors);
     }
 
-    try {
-      state.addObject(result.object);
-    } catch (error) {
-      return fail([error instanceof Error ? error.message : String(error)]);
+    const historyResult = historyService.execute(new CreateObjectCommand(result.object));
+    if (!historyResult.ok) {
+      return fail(historyResult.errors);
     }
 
-    state.selectObject(result.object.id);
     return { ok: true, object: result.object, errors: [] };
   },
 
@@ -113,13 +116,11 @@ export const modelingService = {
       return fail(result.errors);
     }
 
-    try {
-      state.addObject(result.object);
-    } catch (error) {
-      return fail([error instanceof Error ? error.message : String(error)]);
+    const historyResult = historyService.execute(new CreateObjectCommand(result.object));
+    if (!historyResult.ok) {
+      return fail(historyResult.errors);
     }
 
-    state.selectObject(result.object.id);
     return { ok: true, object: result.object, errors: [] };
   },
 };

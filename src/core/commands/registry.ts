@@ -79,7 +79,7 @@ export const COMMANDS = {
   'edit.undo': defineCommand(
     'edit.undo',
     '撤销',
-    'planned',
+    'implemented',
     '阶段 6',
     '撤销上一步建模操作',
     'Ctrl+Z',
@@ -87,7 +87,7 @@ export const COMMANDS = {
   'edit.redo': defineCommand(
     'edit.redo',
     '重做',
-    'planned',
+    'implemented',
     '阶段 6',
     '重做被撤销的操作',
     'Ctrl+Y',

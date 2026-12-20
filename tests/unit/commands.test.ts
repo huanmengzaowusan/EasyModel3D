@@ -39,10 +39,18 @@ describe('命令注册表', () => {
   });
 
   it('未实现的命令不可用，已实现的命令可用', () => {
-    expect(isCommandEnabled('edit.undo')).toBe(false);
     expect(isCommandEnabled('model.sketch')).toBe(false);
+    expect(isCommandEnabled('analysis.solve')).toBe(false);
+    expect(isCommandEnabled('edit.undo')).toBe(true);
     expect(isCommandEnabled('view.toggleTree')).toBe(true);
     expect(isCommandEnabled('help.about')).toBe(true);
+  });
+
+  it('阶段 6 的撤销与重做命令已实现', () => {
+    expect(isCommandEnabled('edit.undo')).toBe(true);
+    expect(isCommandEnabled('edit.redo')).toBe(true);
+    expect(getCommand('edit.undo').phase).toBe('阶段 6');
+    expect(getCommand('edit.redo').phase).toBe('阶段 6');
   });
 
   it('阶段 5 的工程文件命令已实现', () => {

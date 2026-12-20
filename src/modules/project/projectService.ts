@@ -14,6 +14,7 @@ import { loadProjectFile, serializeProjectFile, suggestFileName } from '../../co
 import type { AutosaveMeta, RecentProjectEntry } from '../../core/project/schema';
 import { getProjectBridge } from '../../core/ipc/bridge';
 import { useDocumentStore } from '../../stores/documentStore';
+import { historyService } from '../history/historyService';
 import { useProjectStore, type RecoveryCandidate } from '../../stores/projectStore';
 
 /** 工程操作结果。 */
@@ -46,6 +47,8 @@ export const projectService = {
   newProject(name = '未命名工程'): ProjectOperationResult {
     useDocumentStore.getState().resetDocument(name);
     useProjectStore.getState().setCreatedAt(new Date().toISOString());
+    // 换掉了整个文档，旧的撤销步骤不再适用，历史栈随之清空。
+    historyService.clear();
     return ok(`已新建工程「${name}」`);
   },
 
@@ -143,6 +146,8 @@ export const projectService = {
     useProjectStore
       .getState()
       .setCreatedAt(loaded.file?.manifest.createdAt ?? new Date().toISOString());
+    // 打开的工程与当前历史无关，历史栈清空避免误撤销到别的工程的状态。
+    historyService.clear();
     const migrationNote =
       loaded.applied.length > 0 ? `（已迁移：${loaded.applied.join('、')}）` : '';
     return ok(`已载入工程「${loaded.document.name}」${migrationNote}`);

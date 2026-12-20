@@ -36,6 +36,13 @@ export interface DocumentState {
   setObjectName: (id: string, name: string) => boolean;
   /** 删除对象；若删除的是当前选中对象，同时清理选择状态。 */
   removeObject: (id: string) => boolean;
+  /**
+   * 整体替换模型对象列表。
+   *
+   * 命令系统按对象 ID 精确回写文档时使用；
+   * 替换后若当前选中对象已不存在，会同步清理选中状态。
+   */
+  replaceObjects: (objects: ModelObject[]) => void;
   /** 标记工程存在未保存修改。 */
   markDirty: () => void;
   /** 标记工程已保存到指定文件，并清除修改标记。 */
@@ -167,6 +174,21 @@ export const useDocumentStore = create<DocumentState>()((set, get) => ({
     }));
     return true;
   },
+  replaceObjects: (objects) =>
+    set((current) => {
+      const stillExists =
+        current.selectedObjectId !== null &&
+        objects.some((item) => item.id === current.selectedObjectId);
+      return {
+        document: {
+          ...current.document,
+          objects,
+        },
+        // 选中对象已被移除时同步清理，避免属性面板引用失效对象。
+        selectedObjectId: stillExists ? current.selectedObjectId : null,
+        dirty: true,
+      };
+    }),
   markDirty: () => set({ dirty: true }),
   markSaved: (filePath) => set({ currentFilePath: filePath, dirty: false }),
   loadDocument: (document, filePath) =>

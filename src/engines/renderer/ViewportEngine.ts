@@ -111,6 +111,10 @@ export class ViewportEngine {
   private readonly onTransformChange:
     ((objectId: string, transform: Transform3D) => void) | undefined;
 
+  private readonly onTransformStart: ((objectId: string) => void) | undefined;
+
+  private readonly onTransformEnd: ((objectId: string) => void) | undefined;
+
   private controls: OrbitControls | null;
 
   private readonly axes: THREE.AxesHelper;
@@ -166,6 +170,8 @@ export class ViewportEngine {
     this.onPick = options.onPick;
     this.onHover = options.onHover;
     this.onTransformChange = options.onTransformChange;
+    this.onTransformStart = options.onTransformStart;
+    this.onTransformEnd = options.onTransformEnd;
     this.palette = VIEWPORT_PALETTES[options.theme ?? 'dark'];
 
     this.scene = createScene(this.palette);
@@ -267,6 +273,22 @@ export class ViewportEngine {
 
       controls.addEventListener('objectChange', () => {
         this.emitTransformChange();
+      });
+
+      // 拖拽开始与结束用于划分「一次连续操作」：
+      // 同一次拖拽中的多次回写会合并为一条历史记录。
+      controls.addEventListener('mouseDown', () => {
+        const objectId = this.selectedObjectId;
+        if (objectId) {
+          this.onTransformStart?.(objectId);
+        }
+      });
+
+      controls.addEventListener('mouseUp', () => {
+        const objectId = this.selectedObjectId;
+        if (objectId) {
+          this.onTransformEnd?.(objectId);
+        }
       });
 
       this.transformControls = controls;

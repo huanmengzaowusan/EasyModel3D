@@ -99,6 +99,16 @@ export function Viewport({ createRenderer }: ViewportProps) {
     [setStatusMessage],
   );
 
+  /** 变换手柄开始拖动：开启一次连续变换会话。 */
+  const handleTransformStart = useCallback((objectId: string) => {
+    selectionService.beginTransformSession(objectId);
+  }, []);
+
+  /** 变换手柄结束拖动：关闭会话，之后的变换独立成步。 */
+  const handleTransformEnd = useCallback(() => {
+    selectionService.endTransformSession();
+  }, []);
+
   useEffect(() => {
     const container = containerRef.current;
     if (!container) {
@@ -121,6 +131,8 @@ export function Viewport({ createRenderer }: ViewportProps) {
         },
         onPick: handlePick,
         onTransformChange: handleTransformChange,
+        onTransformStart: handleTransformStart,
+        onTransformEnd: handleTransformEnd,
       });
     } catch (error) {
       setStatus('error');
@@ -146,7 +158,14 @@ export function Viewport({ createRenderer }: ViewportProps) {
       engineRef.current = null;
       setCameraPosition(null);
     };
-  }, [createRenderer, setCameraPosition, handlePick, handleTransformChange]);
+  }, [
+    createRenderer,
+    setCameraPosition,
+    handlePick,
+    handleTransformChange,
+    handleTransformStart,
+    handleTransformEnd,
+  ]);
 
   useEffect(() => {
     engineRef.current?.setTheme(theme);

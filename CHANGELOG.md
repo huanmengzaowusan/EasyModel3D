@@ -2,6 +2,68 @@
 
 本文件记录 EasyModel 3D 的显著变更，格式参考 Keep a Changelog。
 
+## [0.6.0] — 阶段 6：撤销、重做和命令系统
+
+### 新增
+
+- 核心层 `src/core/history/`：
+  - `command.ts`：`Command` 接口与 `CommandContext`，命令只依赖最小文档上下文。
+  - `history.ts`：`CommandHistory`，撤销栈 + 重做栈的线性历史，容量上限 100 条。
+  - `commands/createObjectCommand.ts`：创建对象命令（写入 + 选中新对象，撤销时移除并恢复原选中）。
+  - `commands/deleteObjectCommand.ts`：删除对象命令（撤销时按原位置插回）。
+  - `commands/transformObjectCommand.ts`：变换命令，支持按分组合并连续拖拽。
+  - `commands/updateParametersCommand.ts`：尺寸参数命令。
+  - `commands/renameObjectCommand.ts`、`commands/setVisibilityCommand.ts`：
+    重命名与显隐切换命令，补齐历史覆盖面。
+- 应用服务 `src/modules/history/historyService.ts`：界面层登记与回退文档修改的唯一入口，
+  持有历史栈实例并把只读快照同步到状态存储。
+- 状态存储 `src/stores/historyStore.ts`：历史快照（可撤销 / 可重做、待回退命令名称、两侧深度）。
+- 命令可用性 `src/core/commands/availability.ts`：区分「功能未实现」与「当前无可回退内容」。
+- 脚本 `scripts/verify-history.cjs`：Electron 离屏实机验证脚本，
+  真实完成「创建 → 改尺寸 → 删除 → 撤销 → 重做」闭环，输出截图与报告。
+- 文档：新增 ADR-0008（可撤销命令系统与撤销 / 重做历史栈），
+  更新架构、需求、API、数据格式与测试计划。
+
+### 变更
+
+- `useDocumentStore` 新增 `replaceObjects`：命令系统按对象 ID 精确回写文档的统一入口，
+  替换后若选中对象已不存在会同步清理选中状态。
+- `modelingService` 创建与复制、`selectionService` 改参数 / 改变换 / 重命名 /
+  删除 / 显隐，全部改为经可撤销命令执行。
+- 模型树的显隐开关改走 `selectionService`，因此隐藏 / 显示同样可以撤销。
+- `ViewportEngine` 派发 TransformControls 的 `mouseDown` / `mouseUp`，
+  一次拖拽内的连续回写合并为一步历史。
+- 命令 `edit.undo`（Ctrl+Z）、`edit.redo`（Ctrl+Y）由「未实现」转为「已实现」；
+  工具栏与菜单栏的按钮在没有可回退内容时真正禁用，并提示「没有可撤销的操作」。
+- `projectService` 新建工程与打开工程时清空历史；保存工程时保留历史。
+- 版本号升级到 0.6.0，新增 `npm run capture:history` 实机验证入口。
+
+### 修复
+
+- 阶段 3 ~ 5 的编辑与删除此前无法回退，现在全部可撤销、可重做。
+- 删除对象后若历史中的其他命令仍引用该对象，撤销会给出明确错误，
+  不会把文档改成一个不一致的状态。
+
+### 测试
+
+- 新增 4 个测试文件、42 个用例（历史栈、命令类、历史服务、撤销重做交互），
+  并更新命令注册表与快捷键的既有用例。
+- 全量：38 个测试文件、240 个用例全部通过；lint、typecheck、format:check、build 全部通过。
+- 实机验证：真实 Electron 进程完成闭环——初始撤销 / 重做按钮均禁用；
+  创建后撤销启用、重做禁用；宽度 300 → Ctrl+Z 恢复 100 → Ctrl+Y 恢复 300；
+  删除后撤销完整恢复对象与尺寸；历史耗尽后撤销禁用、重做可用；
+  全程 `consoleErrors` 与 `consoleMessages` 均为空。
+
+### 已知限制
+
+- 撤销 / 重做历史不写入工程文件，也不跨会话保留：重启应用后无法撤销。
+- 属性面板的连续提交不合并为一步（保持「撤销一次只回退最后一次修改」），
+  只有一次连续拖拽会合并为一步。
+- 历史栈容量上限为 100 条，超出后丢弃最早的一条。
+- 撤销 / 重做后工程会被标记为存在未保存修改（保守策略，避免漏保存）。
+- 本阶段仍是 Three.js 三角网格近似，不是精确 B-rep 几何内核。
+- 离屏验证脚本为人工验收工具，依赖 Chromium 软件渲染，不代表真实显卡下的帧率表现。
+
 ## [0.5.0] — 阶段 5：项目保存与打开
 
 ### 新增

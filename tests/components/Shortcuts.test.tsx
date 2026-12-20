@@ -11,13 +11,13 @@ describe('全局快捷键', () => {
     useUiStore.getState().setStatusMessage('就绪');
   });
 
-  it('触发尚未实现的命令时给出明确提示，而不是静默失败', async () => {
+  it('触发没有可回退内容的命令时给出明确提示，而不是静默失败', async () => {
     const user = userEvent.setup();
     render(<App />);
 
     await user.keyboard('{Control>}z{/Control}');
 
-    expect(screen.getByText(/「撤销」预计 阶段 6 实现，当前不可用/)).toBeInTheDocument();
+    expect(screen.getByText(/没有可撤销的操作/)).toBeInTheDocument();
   });
 
   it('触发已实现的命令时直接执行', async () => {
@@ -37,6 +37,6 @@ describe('全局快捷键', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
 
     await user.keyboard('{Control>}z{/Control}');
-    expect(screen.queryByText(/「撤销」预计 阶段 6 实现，当前不可用/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/没有可撤销的操作/)).not.toBeInTheDocument();
   });
 });

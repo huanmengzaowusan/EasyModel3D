@@ -7,6 +7,7 @@ import { MenuBar } from '../components/MenuBar/MenuBar';
 import { Toolbar } from '../components/Toolbar/Toolbar';
 import type { CommandId } from '../core/commands/registry';
 import { useKeyboardShortcuts } from '../core/commands/useKeyboardShortcuts';
+import { historyService } from '../modules/history/historyService';
 import { getPrimitiveSpec } from '../core/modeling/primitiveSpecs';
 import type { PrimitiveType } from '../core/types/document';
 import { getDesktopBridge } from '../core/ipc/bridge';
@@ -218,6 +219,24 @@ export function App() {
             result.visible ? '已显示坐标轴' : '已隐藏坐标轴',
             '视口尚未就绪，无法切换坐标轴',
           );
+          break;
+        }
+        case 'edit.undo': {
+          const result = historyService.undo();
+          if (!result.ok) {
+            setStatusMessage(result.errors.join('；'), 'warning');
+            break;
+          }
+          setStatusMessage(`已撤销：${result.label ?? '上一步操作'}`, 'success');
+          break;
+        }
+        case 'edit.redo': {
+          const result = historyService.redo();
+          if (!result.ok) {
+            setStatusMessage(result.errors.join('；'), 'warning');
+            break;
+          }
+          setStatusMessage(`已重做：${result.label ?? '上一步操作'}`, 'success');
           break;
         }
         case 'edit.delete': {

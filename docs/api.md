@@ -415,10 +415,105 @@ projectService.confirmUnsavedChanges(): Promise<UnsavedOutcome>;
 
 文件：`src/stores/documentStore.ts`
 
-| 字段 / 方法                    | 说明                                          |
-| ------------------------------ | --------------------------------------------- |
-| `currentFilePath`              | 当前工程对应的磁盘文件路径，未保存过时为 null |
-| `markDirty()`                  | 标记工程存在未保存修改                        |
-| `markSaved(filePath)`          | 记录保存路径并清除未保存标记                  |
-| `loadDocument(document, path)` | 用磁盘内容整体替换当前工程，并清空选中状态    |
-| `resetDocument(name)`          | 重置为空工程，同时清空文件路径                |
+| 字段 / 方法                    | 说明                                           |
+| ------------------------------ | ---------------------------------------------- |
+| `currentFilePath`              | 当前工程对应的磁盘文件路径，未保存过时为 null  |
+| `markDirty()`                  | 标记工程存在未保存修改                         |
+| `markSaved(filePath)`          | 记录保存路径并清除未保存标记                   |
+| `loadDocument(document, path)` | 用磁盘内容整体替换当前工程，并清空选中状态     |
+| `resetDocument(name)`          | 重置为空工程，同时清空文件路径                 |
+| `replaceObjects(objects)`      | 整体替换模型对象列表（命令系统专用写入入口）， |
+
+                                 选中对象不存在时同步清理选中状态 |
+
+## 13. 可撤销命令核心模块（阶段 6）
+
+文件：`src/core/history/`（纯领域模块，可独立单测）
+
+```ts
+// command.ts
+interface CommandContext {
+  getObjects(): ModelObject[];
+  setObjects(objects: ModelObject[]): void;
+  getSelectedObjectId(): string | null;
+  setSelectedObjectId(id: string | null): void;
+  markDirty(): void;
+}
+
+interface CommandResult {
+  ok: boolean;
+  errors: string[];
+}
+
+interface Command {
+  readonly id: string;
+  readonly label: string;
+  readonly mergeGroup: string | null;
+  execute(context: CommandContext): CommandResult;
+  undo(context: CommandContext): CommandResult;
+  mergeWith?(next: Command): boolean;
+}
+
+// history.ts
+class CommandHistory {
+  constructor(limit?: number); // 默认 100
+  readonly canUndo: boolean;
+  readonly canRedo: boolean;
+  readonly undoLabel: string | null;
+  readonly redoLabel: string | null;
+  snapshot(): HistorySnapshot;
+  execute(command: Command, context: CommandContext): CommandResult;
+  undo(context: CommandContext): CommandResult;
+  redo(context: CommandContext): CommandResult;
+  clear(): void;
+}
+```
+
+- 命令接口只声明 `execute` / `undo`，不接触任何具体状态容器；
+  `CommandContext` 的实现由应用服务提供。
+- `mergeGroup` 为 `null` 表示不参与合并；相同非空分组的相邻命令合并为一步。
+- 历史栈为线性结构：撤销严格按相反顺序回退；
+  执行失败不进栈，撤销失败时命令回到原位置。
+- 具体命令：`CreateObjectCommand`、`DeleteObjectCommand`、
+  `TransformObjectCommand`、`UpdateParametersCommand`、
+  `RenameObjectCommand`、`SetVisibilityCommand`。
+
+## 14. 编辑历史应用服务（阶段 6）
+
+文件：`src/modules/history/historyService.ts`
+
+```ts
+interface HistoryResult extends CommandResult {
+  label?: string;   // 被撤销 / 重做的命令名称
+}
+
+historyService.execute(command: Command): HistoryResult;
+historyService.undo(): HistoryResult;
+historyService.redo(): HistoryResult;
+historyService.canUndo(): boolean;
+historyService.canRedo(): boolean;
+historyService.clear(): void;
+```
+
+- 界面层登记与回退文档修改的唯一入口；历史栈实例不对外暴露。
+- 每次历史变化后把只读快照同步到 `useHistoryStore`，
+  工具栏与菜单栏据此启用 / 禁用按钮。
+- `clear()` 在新建工程、打开工程与恢复自动保存后调用。
+
+## 15. 命令可用性判定（阶段 6）
+
+文件：`src/core/commands/availability.ts`
+
+```ts
+interface CommandAvailability {
+  canUndo: boolean;
+  canRedo: boolean;
+}
+
+isCommandAvailable(id: CommandId, availability: CommandAvailability): boolean;
+describeUnavailableReason(id: CommandId, availability: CommandAvailability): string;
+```
+
+- 未实现的命令永远不可用（界面标注「未实现」）。
+- `edit.undo` / `edit.redo` 依赖历史状态：无内容可回退时按钮真正禁用，
+  提示语为「没有可撤销的操作」/「没有可重做的操作」。
