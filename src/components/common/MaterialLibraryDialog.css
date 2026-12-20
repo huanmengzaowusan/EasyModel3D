@@ -1,0 +1,92 @@
+.em-materials__lead {
+  margin: 0 0 var(--em-space-3);
+  color: var(--em-color-text-muted);
+}
+
+.em-materials__error {
+  margin: 0 0 var(--em-space-3);
+  padding: var(--em-space-2) var(--em-space-3);
+  border: 1px solid var(--em-color-danger);
+  border-radius: var(--em-radius-sm);
+  color: var(--em-color-danger);
+  font-size: var(--em-font-size-xs);
+}
+
+.em-materials__assign {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--em-space-3);
+  margin-bottom: var(--em-space-3);
+  padding: var(--em-space-2) var(--em-space-3);
+  border: 1px solid var(--em-color-border);
+  border-radius: var(--em-radius-sm);
+  background: var(--em-color-panel-alt-bg);
+}
+
+.em-materials__assign-label {
+  color: var(--em-color-text-muted);
+  font-size: var(--em-font-size-sm);
+  white-space: nowrap;
+}
+
+.em-materials__select {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 24px;
+  padding: 0 var(--em-space-2);
+  border: 1px solid var(--em-color-border-strong);
+  border-radius: var(--em-radius-sm);
+  background: var(--em-color-panel-bg);
+  color: var(--em-color-text);
+  font-size: var(--em-font-size-sm);
+}
+
+.em-materials__table-wrap {
+  max-height: 320px;
+  overflow: auto;
+  border: 1px solid var(--em-color-border);
+  border-radius: var(--em-radius-sm);
+}
+
+.em-materials__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--em-font-size-xs);
+}
+
+.em-materials__table th,
+.em-materials__table td {
+  padding: var(--em-space-1) var(--em-space-2);
+  border-bottom: 1px solid var(--em-color-border);
+  text-align: left;
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+.em-materials__table th {
+  position: sticky;
+  top: 0;
+  background: var(--em-color-panel-alt-bg);
+  color: var(--em-color-text-muted);
+  font-weight: var(--em-font-weight-semibold);
+  z-index: 1;
+}
+
+.em-materials__source {
+  width: 260px;
+  white-space: normal;
+  color: var(--em-color-text-muted);
+}
+
+.em-materials__scope {
+  display: block;
+  margin-top: 2px;
+  color: var(--em-color-text-faint);
+}
+
+.em-materials__note {
+  margin: var(--em-space-3) 0 0;
+  color: var(--em-color-text-faint);
+  font-size: var(--em-font-size-xs);
+}

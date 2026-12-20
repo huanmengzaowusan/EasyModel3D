@@ -280,14 +280,10 @@ async function run() {
     await pressShortcut(win, 'z');
     report.afterUndoResizeAgain = await win.webContents.executeJavaScript(READ_STATE);
     if (report.afterUndoResizeAgain.objectCount !== '1 个对象') {
-      throw new Error(
-        `撤销尺寸修改后对象应仍在：${report.afterUndoResizeAgain.objectCount}`,
-      );
+      throw new Error(`撤销尺寸修改后对象应仍在：${report.afterUndoResizeAgain.objectCount}`);
     }
     if (Number(report.afterUndoResizeAgain.width) !== 100) {
-      throw new Error(
-        `撤销尺寸修改后宽度未恢复：${report.afterUndoResizeAgain.width}`,
-      );
+      throw new Error(`撤销尺寸修改后宽度未恢复：${report.afterUndoResizeAgain.width}`);
     }
 
     await pressShortcut(win, 'z');

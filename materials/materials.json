@@ -1,0 +1,208 @@
+{
+  "schemaVersion": "1.0",
+  "description": "EasyModel 3D 内置材料数据库。每个牌号独立给出物性，不与其他牌号共用参数；所有数值均标注单位、数据来源与适用范围。",
+  "materials": [
+    {
+      "id": "steel-q235",
+      "name": "碳素结构钢",
+      "grade": "Q235",
+      "category": "metal",
+      "properties": {
+        "density": 7.85,
+        "elasticModulus": 210000,
+        "poissonRatio": 0.3,
+        "yieldStrength": 235
+      },
+      "source": "GB/T 700-2006《碳素结构钢》",
+      "scope": "厚度 ≤ 16 mm 的热轧钢板、型钢；教学用典型值，不适用于冲击、疲劳或焊接热影响区工况。",
+      "notes": "密度取 7.85 g/cm³，弹性模量取 210 GPa，泊松比取 0.30。"
+    },
+    {
+      "id": "steel-45",
+      "name": "优质碳素结构钢（调质）",
+      "grade": "45",
+      "category": "metal",
+      "properties": {
+        "density": 7.85,
+        "elasticModulus": 210000,
+        "poissonRatio": 0.28,
+        "yieldStrength": 355
+      },
+      "source": "GB/T 699-2015《优质碳素结构钢》",
+      "scope": "调质状态（淬火 + 高温回火）下的轴类、齿轮等主要承载零件；未调质状态不适用。",
+      "notes": "调质后屈服强度按 σ0.2 = 355 MPa 取值。"
+    },
+    {
+      "id": "steel-40cr",
+      "name": "合金结构钢（调质）",
+      "grade": "40Cr",
+      "category": "metal",
+      "properties": {
+        "density": 7.85,
+        "elasticModulus": 210000,
+        "poissonRatio": 0.28,
+        "yieldStrength": 540
+      },
+      "source": "GB/T 3077-2015《合金结构钢》",
+      "scope": "调质状态下的轴类、齿轮、连杆等重要受力件；表面淬火与渗碳状态需另行取数。",
+      "notes": "与 45 钢区分：本牌号含 Cr、Mn 等合金元素，强度更高但密度基本相同。"
+    },
+    {
+      "id": "steel-304",
+      "name": "奥氏体不锈钢",
+      "grade": "304",
+      "category": "metal",
+      "properties": {
+        "density": 7.93,
+        "elasticModulus": 193000,
+        "poissonRatio": 0.29,
+        "yieldStrength": 205
+      },
+      "source": "GB/T 20878-2019《不锈钢和耐热钢牌号及化学成分》",
+      "scope": "常温、以塑性变形为主的薄板与型材；高温工况与深冲工况需重新取数。",
+      "notes": "密度 7.93 g/cm³，弹性模量 193 GPa，与碳钢参数不同，不可混用。"
+    },
+    {
+      "id": "cast-iron-ht250",
+      "name": "灰铸铁",
+      "grade": "HT250",
+      "category": "metal",
+      "properties": {
+        "density": 7.2,
+        "elasticModulus": 105000,
+        "poissonRatio": 0.25
+      },
+      "source": "GB/T 9439-2010《灰铸铁件》",
+      "scope": "中等强度灰铸铁件，强度以单轴抗拉强度 σb = 250 MPa 表示；脆性材料，不适合冲击工况。",
+      "notes": "灰铸铁为脆性材料，泊松比 0.25，弹性模量取 105 GPa。"
+    },
+    {
+      "id": "al-6061t6",
+      "name": "铝合金",
+      "grade": "6061-T6",
+      "category": "metal",
+      "properties": {
+        "density": 2.7,
+        "elasticModulus": 68900,
+        "poissonRatio": 0.33,
+        "yieldStrength": 276
+      },
+      "source": "GB/T 3190-2020《变形铝及铝合金化学成分》",
+      "scope": "T6 固溶时效状态，广泛用于航空结构与通用机械零件；与 O 态、7075 牌号参数不同。",
+      "notes": "密度 2.70 g/cm³，约为钢的三分之一，是轻量化计算的典型示例。"
+    },
+    {
+      "id": "cu-t2",
+      "name": "紫铜",
+      "grade": "T2",
+      "category": "metal",
+      "properties": {
+        "density": 8.96,
+        "elasticModulus": 110000,
+        "poissonRatio": 0.34,
+        "yieldStrength": 70
+      },
+      "source": "GB/T 5237-2021《铜及铜合金》",
+      "scope": "退火状态的导电导热件与铜模；加工硬化后强度提高但需重新取数。",
+      "notes": "密度 8.96 g/cm³，用于演示高密度金属的质量差异。"
+    },
+    {
+      "id": "pmma",
+      "name": "有机玻璃",
+      "grade": "PMMA",
+      "category": "plastic",
+      "properties": {
+        "density": 1.18,
+        "elasticModulus": 3200,
+        "poissonRatio": 0.37
+      },
+      "source": "典型工程数据（室温 20 ~ 30 ℃）",
+      "scope": "教学模型、透明罩壳与装饰件；强度低、蠕变明显，不可用于承力结构。",
+      "notes": "线膨胀系数远高于金属，温升工况需单独考虑。"
+    },
+    {
+      "id": "abs",
+      "name": "ABS 工程塑料",
+      "grade": "ABS",
+      "category": "plastic",
+      "properties": {
+        "density": 1.05,
+        "elasticModulus": 2100,
+        "poissonRatio": 0.35
+      },
+      "source": "典型工程数据（室温，注塑级）",
+      "scope": "注塑外壳、支架与接线盒；强度较低，仅作示意性计算。",
+      "notes": "密度 1.05 g/cm³，用于对比金属的质量差异。"
+    },
+    {
+      "id": "pvc-u",
+      "name": "硬聚氯乙烯",
+      "grade": "PVC-U",
+      "category": "plastic",
+      "properties": {
+        "density": 1.45,
+        "elasticModulus": 3000,
+        "poissonRatio": 0.37
+      },
+      "source": "典型工程数据（室温）",
+      "scope": "管道、型材与耐腐蚀件；温度超过 60 ℃ 后刚度明显下降。",
+      "notes": ""
+    },
+    {
+      "id": "pine-wood",
+      "name": "松木（气干）",
+      "grade": "Pinus",
+      "category": "wood",
+      "properties": {
+        "density": 0.5,
+        "elasticModulus": 10000,
+        "poissonRatio": 0.35
+      },
+      "source": "木材力学性质典型值（含水率约 12%，顺纹方向）",
+      "scope": "顺纹受力的木构件；密度随含水率与树种变化明显，横向取值需另取数据。",
+      "notes": "正交异性材料，此处仅给出顺纹近似值，不可用于横纹受压计算。"
+    },
+    {
+      "id": "glass-sodalime",
+      "name": "钠钙玻璃",
+      "grade": "普通玻璃",
+      "category": "ceramic",
+      "properties": {
+        "density": 2.5,
+        "elasticModulus": 70000,
+        "poissonRatio": 0.22
+      },
+      "source": "典型工程数据",
+      "scope": "常温脆性透明件；抗冲击能力极差，不适用于安全防护场合。",
+      "notes": ""
+    },
+    {
+      "id": "alumina-95",
+      "name": "氧化铝陶瓷",
+      "grade": "95% Al₂O₃",
+      "category": "ceramic",
+      "properties": {
+        "density": 3.9,
+        "elasticModulus": 300000,
+        "poissonRatio": 0.22
+      },
+      "source": "典型工程数据（95% Al₂O₃ 烧结体）",
+      "scope": "耐磨、耐高温、耐腐蚀件；脆性材料，强度离散性较大。",
+      "notes": "弹性模量 300 GPa，是常见金属的 1.4 倍以上。"
+    },
+    {
+      "id": "gfrp-epoxy",
+      "name": "玻纤增强环氧复合材料",
+      "grade": "GFRP",
+      "category": "composite",
+      "properties": {
+        "density": 1.8,
+        "elasticModulus": 23000,
+        "poissonRatio": 0.28
+      },
+      "source": "典型工程数据（短切玻纤增强环氧，注塑级）",
+      "scope": "注塑结构件与非主承力部件；纤维方向性导致的各向异性在此被忽略。",
+      "notes": "长纤维层合板应按铺层方向单独建模，不适用本组参数。"
+    }
+  ]
+}

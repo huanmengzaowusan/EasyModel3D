@@ -7,6 +7,9 @@
  */
 
 import { getPrimitiveSpec } from '../modeling/primitiveSpecs';
+import { findBuiltInMaterial } from '../materials/library';
+import { validateMaterial } from '../materials/validator';
+import type { MaterialSnapshot } from '../materials/types';
 import {
   MODEL_TREE_GROUPS,
   type LengthUnit,
@@ -208,11 +211,52 @@ export function validateProjectFile(value: unknown): ValidationResult {
   }
 
   const objects = document['objects'];
+  const snapshotIds = new Set<string>();
   if (!Array.isArray(objects)) {
     errors.push('document.objects 必须是数组');
   } else {
     const seenIds = new Set<string>();
     objects.forEach((object, index) => validateObject(object, index, errors, seenIds));
+  }
+
+  // 阶段 7：材料快照段是可选的，但存在时必须逐条合法。
+  const materials = document['materials'];
+  if (materials !== undefined && materials !== null) {
+    if (!Array.isArray(materials)) {
+      errors.push('document.materials 必须是数组');
+    } else {
+      materials.forEach((entry, index) => {
+        const result = validateMaterial(entry, `materials[${index}]`);
+        errors.push(...result.errors);
+        warnings.push(...result.warnings);
+        if (result.ok) {
+          const material = entry as MaterialSnapshot;
+          if (snapshotIds.has(material.id)) {
+            errors.push(`materials[${index}]：材料快照 id「${material.id}」重复`);
+          }
+          snapshotIds.add(material.id);
+        }
+      });
+    }
+  }
+
+  // 对象引用的材料必须能在快照或内置材料库中找到，否则质量无法计算。
+  if (Array.isArray(objects)) {
+    for (const object of objects) {
+      if (!isPlainObject(object)) {
+        continue;
+      }
+      const materialId = object['materialId'];
+      if (typeof materialId !== 'string' || materialId === '') {
+        continue;
+      }
+      if (snapshotIds.has(materialId) || findBuiltInMaterial(materialId)) {
+        continue;
+      }
+      warnings.push(
+        `对象「${String(object['name'] ?? object['id'])}」引用的材料「${materialId}」在材料快照与内置材料库中都不存在，质量无法计算`,
+      );
+    }
   }
 
   return { ok: errors.length === 0, errors, warnings };

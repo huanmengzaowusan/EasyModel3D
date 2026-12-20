@@ -6,10 +6,10 @@
 EasyModel 3D
 ├── 桌面应用层        electron/main.ts、electron/preload.ts、electron/ipc/
 ├── 用户界面层        src/components/
-├── 应用服务层        src/modules/（视口、建模、选择、工程持久化服务）
-├── 核心领域层        src/core/（类型、命令注册表、工程文件格式、IPC 契约）
-├── 计算引擎层        src/engines/renderer/（Three.js 渲染引擎）
-└── 数据层            src/stores/ + 工程文件（.em3d）
+├── 应用服务层        src/modules/（视口、建模、选择、工程持久化、材料、属性服务）
+├── 核心领域层        src/core/（类型、命令注册表、工程文件格式、单位、材料、几何属性、IPC 契约）
+├── 计算引擎层        src/engines/renderer/（Three.js 渲染引擎）、src/engines/geometry/
+└── 数据层            src/stores/ + 工程文件（.em3d）+ 材料库（materials.json）
 ```
 
 ## 2. 进程与安全边界
@@ -53,14 +53,18 @@ src/
 ├── core/
 │   ├── types/     领域类型（文档、模型对象、视口类型）
 │   ├── modeling/  建模领域逻辑（规格、名义尺寸、创建 / 参数 / 变换命令）
+│   ├── units/     单位换算（长度 / 面积 / 体积 / 质量 / 密度，全软件唯一换算入口）
+│   ├── materials/ 材料数据结构、校验与材料库读取
+│   ├── properties/几何属性解析计算（体积 / 表面积 / 重心 / 质量）
 │   ├── project/   工程文件格式（schema、序列化、校验、迁移）
 │   ├── commands/  命令注册表
 │   └── ipc/       渲染进程访问桌面能力的入口
-├── engines/       计算引擎（renderer：Three.js 场景、相机、控制、拾取与资源管理；geometry：显示几何体）
-├── modules/       应用服务（viewport / modeling / selection / project）
+├── engines/       计算引擎（renderer：Three.js 场景、相机、控制、拾取与资源管理；geometry：显示几何体与网格实测）
+├── modules/       应用服务（viewport / modeling / selection / project / materials / properties）
 ├── stores/        Zustand 状态
 ├── styles/        设计 token 与全局样式
 └── types/         全局类型声明（Electron 桥接契约）
+materials/         内置材料数据库（materials.json）
 ```
 
 ## 6. 三维视口分层（阶段 2）
@@ -189,7 +193,7 @@ CommandContext（对象列表 / 选中状态 / 未保存标记）
 useDocumentStore.document.objects  ← 唯一数据源
 ```
 
-- `src/core/history/` 为纯领域模块：命令接口、历史栈与六类具体命令，
+- `src/core/history/` 为纯领域模块：命令接口、历史栈与七类具体命令，
   不依赖 React、Zustand 与 Three.js，可独立单测。
 - 界面层不得直接构造命令：所有文档修改经建模 / 选择服务登记到历史栈，
   由历史栈统一负责执行、撤销与重做。
@@ -201,8 +205,42 @@ useDocumentStore.document.objects  ← 唯一数据源
 
 详细决策见 [ADR-0008](decisions/ADR-0008-撤销重做与命令系统.md)。
 
-## 13. 后续阶段规划
+## 13. 材料与工程属性分层（阶段 7）
 
-- 阶段 7：材料库与体积 / 面积 / 质量计算，材料快照写入工程的 `materials` 段。
-- 阶段 8：所有几何内核调用经 `GeometryKernelAdapter`，UI 组件不得直连内核 API。
+```text
+属性面板 / 材料库对话框 / 「分析 → 材料」菜单
+        ↓
+materialService（应用服务：材料查询、分配、清除）
+        ↓  historyService.execute(SetMaterialCommand)
+useDocumentStore.document.objects[].materialId  ← 唯一数据源
+        ↓
+propertiesService（应用服务：对象与工程属性汇总）
+        ↓
+core/properties（解析计算，纯函数）
+core/units（单位换算，纯函数）
+core/materials（材料数据与校验，纯函数）
+engines/geometry/meshMeasurement（网格实测，Three.js 适配层）
+```
+
+- `src/core/units/` 是全软件唯一的换算入口：
+  长度基准 mm、面积基准 mm²、体积基准 mm³、质量基准 kg、密度基准 g/cm³。
+- `src/core/materials/` 定义材料结构、校验规则与材料库读取：
+  密度必须为正且在合理区间，来源与适用范围不得为空，材料 ID 必须唯一。
+- `src/core/properties/` 用参数化定义解析计算体积、表面积与重心，
+  不依赖 Three.js，可独立单测。
+- `src/engines/geometry/meshMeasurement.ts` 用散度定理测量显示网格的
+  体积与表面积，用于量化三角网格离散误差。
+- **解析结果与网格实测结果必须分别标注**，界面不得把三角网格结果
+  称为精确 B-rep 结果；非均匀缩放时表面积无闭式解，明确显示「不可用」。
+- 材料分配经 `SetMaterialCommand` 进入撤销历史，可撤销、可重做。
+- 保存工程时把实际用到的材料写入 `document.materials` 快照，
+  保证工程自包含、结果可复现；材料解析优先级为「工程快照 > 内置材料库」。
+
+详细决策见 [ADR-0009](decisions/ADR-0009-材料库与工程属性计算.md)。
+
+## 14. 后续阶段规划
+
+- 阶段 8：所有几何内核调用经 `GeometryKernelAdapter`，UI 组件不得直连内核 API；
+  届时用精确 B-rep 结果替换阶段 7 的解析计算。
+- 阶段 9 ~ 11：CAE 前处理、求解与后处理，直接复用阶段 7 的材料物性。
 - 阶段 12：工程格式随几何 / 网格 / 求解数据扩展，届时新增 manifest 段与迁移规则。

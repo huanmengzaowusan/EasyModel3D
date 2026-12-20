@@ -8,7 +8,7 @@ export type ActiveTool = 'select' | 'sketch' | 'extrude' | 'cut';
 
 export type StatusTone = 'idle' | 'warning' | 'success';
 
-export type DialogKind = 'about' | 'shortcuts' | 'recovery';
+export type DialogKind = 'about' | 'shortcuts' | 'recovery' | 'materials';
 
 export const PANEL_MIN_WIDTH = 200;
 export const PANEL_MAX_WIDTH = 520;

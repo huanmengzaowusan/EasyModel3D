@@ -212,10 +212,10 @@ export const COMMANDS = {
   'model.cut': defineCommand('model.cut', '切除', 'planned', '阶段 8', '用草图切除已有实体'),
   'analysis.material': defineCommand(
     'analysis.material',
-    '材料',
-    'planned',
+    '材料库',
+    'implemented',
     '阶段 7',
-    '分配工程材料',
+    '查看材料参数与数据来源，并为选中对象分配材料',
   ),
   'analysis.mesh': defineCommand('analysis.mesh', '网格', 'planned', '阶段 9', '生成有限元网格'),
   'analysis.solve': defineCommand('analysis.solve', '求解', 'planned', '阶段 10', '运行静力学求解'),

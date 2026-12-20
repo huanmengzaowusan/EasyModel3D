@@ -5,6 +5,8 @@
  * 基础几何体的参数按类型细分，不再依赖无约束的 Record。
  */
 
+import type { MaterialSnapshot } from '../materials/types';
+
 export const SCHEMA_VERSION = '1.0';
 
 export type Vec3 = [number, number, number];
@@ -61,6 +63,14 @@ export interface ProjectDocument {
   lengthUnit: LengthUnit;
   massUnit: MassUnit;
   objects: ModelObject[];
+  /**
+   * 阶段 7：工程内实际用到的材料快照。
+   *
+   * 保存时写入快照，保证工程自包含且可复现：
+   * 即使本机材料库后续变化，重新打开工程仍得到当时使用的材料参数。
+   * 未指定材料的工程不写入该字段。
+   */
+  materials?: MaterialSnapshot[];
 }
 
 export interface ModelObjectBase {

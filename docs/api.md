@@ -36,6 +36,9 @@ interface CommandDefinition {
 `edit.clearSelection`（Escape），在 `App.tsx` 中分别分发到 `selectionService`
 与 `modelingService.duplicate`。
 
+阶段 7 起 `analysis.material`（材料库）由「未实现」转为「已实现」，
+在 `App.tsx` 中分发到 `openDialog('materials')`，打开材料库对话框。
+
 ## 2. 状态存储
 
 ### useUiStore
@@ -517,3 +520,115 @@ describeUnavailableReason(id: CommandId, availability: CommandAvailability): str
 - 未实现的命令永远不可用（界面标注「未实现」）。
 - `edit.undo` / `edit.redo` 依赖历史状态：无内容可回退时按钮真正禁用，
   提示语为「没有可撤销的操作」/「没有可重做的操作」。
+
+## 16. 单位换算模块（阶段 7）
+
+文件：`src/core/units/units.ts`（纯领域模块，可独立单测）
+
+基准单位：长度 mm、面积 mm²、体积 mm³、质量 kg、密度 g/cm³。
+
+```ts
+convertLength(value: number, from: LengthUnit, to: LengthUnit): number;
+convertArea(value: number, from: AreaUnit, to: AreaUnit): number;
+convertVolume(value: number, from: VolumeUnit, to: VolumeUnit): number;
+convertMass(value: number, from: MassUnit, to: MassUnit): number;
+convertDensity(value: number, from: DensityUnit, to: DensityUnit): number;
+
+formatMeasurement(value: number, digits?: number): string;
+formatWithUnit(value: number, unit: string, digits?: number): string;
+
+volumeAlternatives(volumeMm3: number): Measurement[];
+areaAlternatives(areaMm2: number): Measurement[];
+massAlternatives(massKg: number): Measurement[];
+densityAlternatives(densityGCm3: number): Measurement[];
+```
+
+- 这是全软件唯一知道换算关系的地方，其他模块不得自行换算。
+- 备选单位只在数量级可读时出现（换算值落在 0.1 ~ 1e6 之间），
+  避免界面出现 `0.0001 m³` 这类无阅读价值的数值。
+- 非有限数值会抛出明确错误，不静默返回 0。
+
+## 17. 材料模块（阶段 7）
+
+文件：`src/core/materials/`（纯领域模块，可独立单测）
+
+```ts
+interface Material {
+  id: string;
+  name: string;
+  grade: string;
+  category: MaterialCategory;      // metal / plastic / wood / ceramic / composite
+  properties: {
+    density: number;               // g/cm³
+    elasticModulus?: number;       // MPa
+    poissonRatio?: number;         // 无量纲
+    yieldStrength?: number;        // MPa
+    thermalConductivity?: number;  // W/(m·K)
+  };
+  source: string;                  // 数据来源，必填
+  scope: string;                   // 适用范围，必填
+  notes?: string;
+}
+
+validateMaterial(value: unknown, label?: string): MaterialValidation;
+validateMaterialLibrary(value: unknown): MaterialLibraryValidation;
+getBuiltInMaterialLibrary(): { library: MaterialLibraryData; errors: string[] };
+listBuiltInMaterials(): Material[];
+findBuiltInMaterial(id: string): Material | null;
+resolveMaterial(materialId: string | null, snapshots?: MaterialSnapshot[]): Material | null;
+buildMaterialSnapshots(objects: ModelObject[], snapshots?: MaterialSnapshot[]): MaterialSnapshot[];
+```
+
+- 内置材料库来自 `materials/materials.json`，随应用打包。
+- 校验失败时返回错误列表，不会把坏数据带入质量计算。
+- 材料解析优先级：**工程快照 > 内置材料库**。
+
+## 18. 几何属性模块（阶段 7）
+
+文件：`src/core/properties/geometryProperties.ts`（纯领域模块，不依赖 Three.js）
+
+```ts
+interface GeometryProperties {
+  volume: number;            // 解析体积（mm³），已计入缩放
+  surfaceArea: number | null; // 解析表面积（mm²），无闭式解时为 null
+  surfaceAreaNote: string | null;
+  volumeScale: number;       // |sx·sy·sz|
+  uniformScale: boolean;
+}
+
+computeGeometryProperties(
+  type: PrimitiveType,
+  parameters: PrimitiveParameters,
+  transform?: Transform3D,
+): GeometryProperties;
+
+computeLocalCentroid(type: PrimitiveType, parameters: PrimitiveParameters): Vec3;
+computeCentroid(type: PrimitiveType, parameters: PrimitiveParameters, transform?: Transform3D): Vec3;
+computeMass(volumeMm3: number, densityGCm3: number): number; // 结果单位为克
+```
+
+- 结果来自**参数化定义的解析计算**，不是精确 B-rep 结果，界面必须如实标注。
+- 非均匀缩放下球体 / 圆柱体 / 圆锥体的表面积没有闭式解，
+  返回 `null` 并在 `surfaceAreaNote` 中说明原因。
+
+## 19. 材料与工程属性应用服务（阶段 7）
+
+文件：`src/modules/materials/materialService.ts`、`src/modules/properties/propertiesService.ts`
+
+```ts
+materialService.list(): Material[];
+materialService.get(materialId: string | null): Material | null;
+materialService.assign(objectId: string, materialId: string | null): MaterialOperationResult;
+materialService.assignSelected(materialId: string | null): MaterialOperationResult;
+materialService.libraryErrors(): string[];
+materialService.categoryLabel(category: MaterialCategory): string;
+
+propertiesService.getObjectProperties(object: ModelObject | null): ObjectEngineeringProperties | null;
+propertiesService.getProjectSummary(objects: ModelObject[]): ProjectEngineeringSummary;
+clearMeshMeasurementCache(): void;
+```
+
+- 材料分配经 `SetMaterialCommand` 进入撤销历史，可撤销、可重做。
+- `getObjectProperties` 返回体积、表面积、网格实测值与偏差、重心、
+  材料与质量；未指定材料时质量为 `null`。
+- 网格实测结果按「类型 + 参数 + 缩放」缓存，参数变化时自动重新计算。

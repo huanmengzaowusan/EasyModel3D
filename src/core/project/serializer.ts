@@ -6,6 +6,7 @@
  */
 
 import { SCHEMA_VERSION, type ProjectDocument } from '../types/document';
+import type { MaterialSnapshot } from '../materials/types';
 import { PROJECT_FILE_EXTENSION, PROJECT_FILE_FORMAT, PROJECT_FILE_SCHEMA_VERSION } from './schema';
 
 /** 序列化选项。 */
@@ -14,6 +15,13 @@ export interface SerializeOptions {
   createdAt?: string;
   /** 保存时间（ISO 8601）；缺省时使用当前时间。 */
   modifiedAt?: string;
+  /**
+   * 阶段 7：写入工程的材料快照。
+   *
+   * 快照由应用服务根据对象实际引用的材料生成，
+   * 使工程文件自包含：即使本机材料库变化，重新打开仍得到当时的结果。
+   */
+  materials?: MaterialSnapshot[];
 }
 
 /**
@@ -35,6 +43,11 @@ export function serializeProjectFile(
   options: SerializeOptions = {},
 ): string {
   const now = new Date().toISOString();
+  const cloned = cloneDocument(document);
+  if (options.materials !== undefined) {
+    // 材料快照覆盖文档中的旧快照，保证保存的是当前实际使用的材料。
+    cloned.materials = options.materials;
+  }
   const payload = {
     manifest: {
       format: PROJECT_FILE_FORMAT,
@@ -43,7 +56,7 @@ export function serializeProjectFile(
       createdAt: options.createdAt ?? now,
       modifiedAt: options.modifiedAt ?? now,
     },
-    document: cloneDocument(document),
+    document: cloned,
   };
   return JSON.stringify(payload, null, 2);
 }

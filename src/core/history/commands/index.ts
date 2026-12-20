@@ -4,3 +4,4 @@ export { TransformObjectCommand } from './transformObjectCommand';
 export { UpdateParametersCommand, type ObjectParameters } from './updateParametersCommand';
 export { RenameObjectCommand } from './renameObjectCommand';
 export { SetVisibilityCommand } from './setVisibilityCommand';
+export { SetMaterialCommand } from './setMaterialCommand';

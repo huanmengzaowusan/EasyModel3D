@@ -1,10 +1,15 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { getPrimitiveSpec, listPrimitiveParameters } from '../../core/modeling/primitiveSpecs';
 import { isPrimitiveObject, type Vec3 } from '../../core/types/document';
+import { convertMass, formatMeasurement } from '../../core/units';
+import { materialService } from '../../modules/materials/materialService';
+import { propertiesService } from '../../modules/properties/propertiesService';
 import { selectionService, type EditingResult } from '../../modules/selection/selectionService';
 import { selectSelectedObject, useDocumentStore } from '../../stores/documentStore';
 import { useUiStore } from '../../stores/uiStore';
+import { EngineeringProperties } from './EngineeringProperties';
+import { MaterialSelector } from './MaterialSelector';
 import { NumberField } from './NumberField';
 import './PropertiesPanel.css';
 
@@ -140,6 +145,35 @@ export function PropertiesPanel() {
     report(selectionService.deleteSelected());
   }, [report]);
 
+  /** 材料分配：走可撤销命令，失败时给出明确提示。 */
+  const handleMaterialChange = useCallback(
+    (materialId: string | null) => {
+      if (!selectedObject) {
+        return false;
+      }
+      const result = materialService.assign(selectedObject.id, materialId);
+      if (!result.ok) {
+        setStatusMessage(result.errors.join('；'), 'warning');
+        return false;
+      }
+      if (result.message) {
+        setStatusMessage(result.message, 'success');
+      }
+      return true;
+    },
+    [selectedObject, setStatusMessage],
+  );
+
+  const materials = useMemo(() => materialService.list(), []);
+  const summary = useMemo(
+    () => propertiesService.getProjectSummary(document.objects),
+    [document.objects],
+  );
+  const properties = useMemo(
+    () => propertiesService.getObjectProperties(selectedObject),
+    [selectedObject],
+  );
+
   const primitiveParameters =
     selectedObject && isPrimitiveObject(selectedObject)
       ? listPrimitiveParameters(selectedObject.primitiveType, selectedObject.parameters)
@@ -172,10 +206,39 @@ export function PropertiesPanel() {
               <dd>{document.objects.length}</dd>
             </div>
             <div className="em-properties__row">
+              <dt>总体积</dt>
+              <dd data-testid="properties-total-volume">
+                {formatMeasurement(summary.totalVolume)} mm³
+              </dd>
+            </div>
+            <div className="em-properties__row">
+              <dt>总表面积</dt>
+              <dd data-testid="properties-total-area">
+                {formatMeasurement(summary.totalSurfaceArea)} mm²
+              </dd>
+            </div>
+            <div className="em-properties__row">
+              <dt>总质量</dt>
+              <dd data-testid="properties-total-mass">
+                {summary.objectsWithMaterial === 0
+                  ? '未指定材料'
+                  : formatMeasurement(
+                      convertMass(summary.totalMass / 1000, 'kg', document.massUnit),
+                    ) +
+                    ' ' +
+                    document.massUnit}
+              </dd>
+            </div>
+            <div className="em-properties__row">
               <dt>结构版本</dt>
               <dd className="em-mono">{document.schemaVersion}</dd>
             </div>
           </dl>
+          {summary.objectsWithoutMaterial > 0 ? (
+            <p className="em-properties__note" data-testid="properties-missing-material">
+              {summary.objectsWithoutMaterial} 个对象未指定材料，未计入总质量。
+            </p>
+          ) : null}
         </section>
         <section className="em-properties__section">
           <h3 className="em-properties__section-title">选中对象</h3>
@@ -223,6 +286,35 @@ export function PropertiesPanel() {
                     />
                   ))}
                 </div>
+              ) : null}
+
+              <div className="em-properties__group" data-testid="properties-material">
+                <span className="em-properties__group-title">材料</span>
+                <MaterialSelector
+                  materials={materials}
+                  materialId={selectedObject.materialId}
+                  onChange={handleMaterialChange}
+                  testId="properties-material-select"
+                />
+                {properties && properties.material ? (
+                  <p className="em-properties__note" data-testid="properties-material-note">
+                    {properties.material.grade} · {properties.material.name}：密度{' '}
+                    {formatMeasurement(properties.material.properties.density)} g/cm³，来源{' '}
+                    {properties.material.source}
+                  </p>
+                ) : (
+                  <p className="em-properties__note" data-testid="properties-material-note">
+                    未指定材料，无法计算质量。
+                  </p>
+                )}
+              </div>
+
+              {properties ? (
+                <EngineeringProperties
+                  properties={properties}
+                  lengthUnit={document.lengthUnit}
+                  massUnit={document.massUnit}
+                />
               ) : null}
 
               <div className="em-properties__group" data-testid="properties-transform">

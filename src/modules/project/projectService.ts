@@ -11,6 +11,7 @@
  */
 
 import { loadProjectFile, serializeProjectFile, suggestFileName } from '../../core/project';
+import { buildMaterialSnapshots } from '../../core/materials';
 import type { AutosaveMeta, RecentProjectEntry } from '../../core/project/schema';
 import { getProjectBridge } from '../../core/ipc/bridge';
 import { useDocumentStore } from '../../stores/documentStore';
@@ -89,6 +90,8 @@ export const projectService = {
     const state = useDocumentStore.getState();
     const content = serializeProjectFile(state.document, {
       createdAt: useProjectStore.getState().createdAt,
+      // 阶段 7：把实际用到的材料写入工程，保证工程自包含且结果可复现。
+      materials: buildMaterialSnapshots(state.document.objects, state.document.materials ?? []),
     });
     const result = await bridge.writeFile(filePath, content);
     if (!result.ok) {
@@ -204,6 +207,7 @@ export const projectService = {
     }
     const content = serializeProjectFile(state.document, {
       createdAt: useProjectStore.getState().createdAt,
+      materials: buildMaterialSnapshots(state.document.objects, state.document.materials ?? []),
     });
     const meta: AutosaveMeta = {
       projectId: state.document.projectId,

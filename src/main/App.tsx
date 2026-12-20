@@ -1,5 +1,6 @@
 import { useCallback, useEffect } from 'react';
 import { AboutDialog } from '../components/common/AboutDialog';
+import { MaterialLibraryDialog } from '../components/common/MaterialLibraryDialog';
 import { RecoveryDialog } from '../components/common/RecoveryDialog';
 import { ShortcutsDialog } from '../components/common/ShortcutsDialog';
 import { AppLayout } from '../components/Layout/AppLayout';
@@ -274,6 +275,9 @@ export function App() {
         case 'model.cone':
           runModelingCommand('cone');
           break;
+        case 'analysis.material':
+          openDialog('materials');
+          break;
         case 'help.about':
           openDialog('about');
           break;
@@ -352,6 +356,7 @@ export function App() {
       {activeDialog === 'about' ? <AboutDialog onClose={closeDialog} /> : null}
       {activeDialog === 'shortcuts' ? <ShortcutsDialog onClose={closeDialog} /> : null}
       {activeDialog === 'recovery' ? <RecoveryDialog onClose={closeDialog} /> : null}
+      {activeDialog === 'materials' ? <MaterialLibraryDialog onClose={closeDialog} /> : null}
     </div>
   );
 }

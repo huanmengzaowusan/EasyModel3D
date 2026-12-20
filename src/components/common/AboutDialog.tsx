@@ -33,7 +33,7 @@ export function AboutDialog({ onClose }: AboutDialogProps) {
     >
       <p className="em-about__lead">
         EasyModel 3D 是一款面向初学者与工程学习者的轻量级三维 CAD/CAE 建模软件，当前版本处于「阶段
-        5：项目保存与打开」。
+        7：工程属性与材料」。
       </p>
       <dl className="em-about__list">
         <div className="em-about__row">

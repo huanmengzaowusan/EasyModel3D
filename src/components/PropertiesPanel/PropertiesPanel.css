@@ -143,6 +143,51 @@
   font-size: var(--em-font-size-xs);
 }
 
+/* ---------- 阶段 7：材料与工程属性 ---------- */
+
+.em-field__input--select {
+  width: 100%;
+  min-width: 0;
+  height: 22px;
+  padding: 0 var(--em-space-1);
+  border: 1px solid var(--em-color-border-strong);
+  border-radius: var(--em-radius-sm);
+  background: var(--em-color-panel-alt-bg);
+  color: var(--em-color-text);
+  font-family: var(--em-font-family-ui);
+  font-size: var(--em-font-size-xs);
+  text-align: left;
+}
+
+.em-field__input--select:focus {
+  outline: none;
+  border-color: var(--em-color-accent);
+  box-shadow: 0 0 0 1px var(--em-color-accent-border);
+}
+
+.em-properties__value {
+  display: block;
+  color: var(--em-color-text);
+}
+
+.em-properties__value--muted {
+  color: var(--em-color-text-faint);
+}
+
+.em-properties__value--wrap {
+  white-space: normal;
+  text-align: right;
+  color: var(--em-color-text-muted);
+  font-size: var(--em-font-size-xs);
+}
+
+.em-properties__value-alt {
+  display: block;
+  color: var(--em-color-text-faint);
+  font-size: var(--em-font-size-xs);
+  white-space: normal;
+}
+
 .em-properties__danger {
   display: inline-flex;
   align-items: center;
