@@ -31,6 +31,12 @@ export type GmshStatus = Em3dGmshCheckResult;
 /** 网格生成结果。 */
 export interface GenerateMeshResult {
   ok: boolean;
+  /** 失败归类（1.0.1 错误处理规范）：校验失败、内核失败或网格生成失败。 */
+  errorCode?:
+    | 'VALIDATION_ERROR'
+    | 'MESH_GENERATION_FAILED'
+    | 'KERNEL_NOT_READY'
+    | 'KERNEL_OPERATION_FAILED';
   errors: string[];
   warnings: string[];
   meshObject?: MeshModelObject;
@@ -141,23 +147,35 @@ export async function generateMeshForObject(
   const state = useDocumentStore.getState();
   const source = state.document.objects.find((item) => item.id === objectId);
   if (!source) {
-    return { ok: false, errors: [`对象不存在：${objectId}`], warnings: [] };
+    return {
+      ok: false,
+      errorCode: 'VALIDATION_ERROR',
+      errors: [`对象不存在：${objectId}`],
+      warnings: [],
+    };
   }
   if (source.kind === 'mesh' || source.kind === 'sketch') {
     return {
       ok: false,
+      errorCode: 'VALIDATION_ERROR',
       errors: ['请选择实体对象（基础几何体、特征或布尔实体）生成网格'],
       warnings: [],
     };
   }
   if (!Number.isFinite(elementSize) || elementSize <= 0) {
-    return { ok: false, errors: ['单元尺寸必须大于 0（mm）'], warnings: [] };
+    return {
+      ok: false,
+      errorCode: 'VALIDATION_ERROR',
+      errors: ['单元尺寸必须大于 0（mm）'],
+      warnings: [],
+    };
   }
 
   const bridge = getSimulationBridge();
   if (!bridge) {
     return {
       ok: false,
+      errorCode: 'VALIDATION_ERROR',
       errors: ['当前环境没有桌面桥接，无法生成网格（请在 Electron 桌面端运行）'],
       warnings: [],
     };
@@ -166,15 +184,31 @@ export async function generateMeshForObject(
   setStatus('正在准备几何内核…');
   const ready = await kernelService.ensureReady();
   if (!ready.ok) {
-    return { ok: false, errors: [ready.error.message], warnings: [] };
+    return {
+      ok: false,
+      errorCode: 'KERNEL_NOT_READY',
+      errors: [ready.error.message],
+      warnings: [],
+    };
   }
   const shape = shapeService.resolveShape(source, state.document.objects);
   if (!shape.ok) {
-    return { ok: false, errors: [shape.error.message], warnings: [] };
+    return {
+      ok: false,
+      errorCode: shape.error.code === 'NOT_READY' ? 'KERNEL_NOT_READY' : 'KERNEL_OPERATION_FAILED',
+      errors: [shape.error.message],
+      warnings: [],
+    };
   }
   const exported = geometryKernel.exportStep(shape.value);
   if (!exported.ok) {
-    return { ok: false, errors: [exported.error.message], warnings: [] };
+    return {
+      ok: false,
+      errorCode:
+        exported.error.code === 'NOT_READY' ? 'KERNEL_NOT_READY' : 'KERNEL_OPERATION_FAILED',
+      errors: [exported.error.message],
+      warnings: [],
+    };
   }
 
   setStatus('正在调用 Gmsh 生成网格…');
@@ -187,6 +221,7 @@ export async function generateMeshForObject(
   if (!response.ok || !response.mshText) {
     return {
       ok: false,
+      errorCode: 'MESH_GENERATION_FAILED',
       errors: [response.error ?? 'Gmsh 没有返回网格文件'],
       warnings: [],
       log: response.log,
@@ -201,7 +236,13 @@ export async function generateMeshForObject(
     ...(response.gmshVersion ? { gmshVersion: response.gmshVersion } : {}),
   });
   if (!built.ok) {
-    return { ok: false, errors: built.errors, warnings: [], log: response.log };
+    return {
+      ok: false,
+      errorCode: 'MESH_GENERATION_FAILED',
+      errors: built.errors,
+      warnings: [],
+      log: response.log,
+    };
   }
 
   const current = useDocumentStore.getState();
@@ -212,6 +253,7 @@ export async function generateMeshForObject(
   if (replaceId && (!existing || !isMeshObject(existing))) {
     return {
       ok: false,
+      errorCode: 'VALIDATION_ERROR',
       errors: [`要替换的网格对象不存在：${replaceId}`],
       warnings: built.warnings,
       log: response.log,

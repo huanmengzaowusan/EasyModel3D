@@ -270,6 +270,10 @@ export function App() {
     setStatusMessage('正在调用 CalculiX 求解…', 'idle');
     const outcome = await solveAndStore();
     if (!outcome.ok) {
+      if (outcome.errorCode === 'SOLVER_CANCELLED') {
+        setStatusMessage('求解已取消', 'idle');
+        return;
+      }
       setStatusMessage(outcome.errors.join('；'), 'warning');
       if (outcome.errors.length === 0 && outcome.warnings.length > 0) {
         setStatusMessage(outcome.warnings.join('；'), 'warning');

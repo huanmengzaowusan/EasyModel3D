@@ -133,6 +133,8 @@ declare global {
   /** 求解结果：返回 solver 原始输出文本，由核心层解析。 */
   interface Em3dSolveResult {
     ok: boolean;
+    /** 失败归类：取消 / 超时 / 未检测到 / 运行失败（1.0.1 错误处理规范）。 */
+    errorCode?: 'SOLVER_NOT_FOUND' | 'SOLVER_FAILED' | 'SOLVER_TIMEOUT' | 'SOLVER_CANCELLED';
     solverVersion?: string;
     log?: string;
     datText?: string;

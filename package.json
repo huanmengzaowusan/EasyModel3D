@@ -1,6 +1,6 @@
 {
   "name": "easymodel3d",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
   "description": "EasyModel 3D - 面向初学者的轻量级三维 CAD/CAE 建模软件",

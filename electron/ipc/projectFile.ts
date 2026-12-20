@@ -20,6 +20,7 @@ import {
   type RecentProjectEntry,
   type UnsavedDecision,
 } from './types';
+import { isProjectFileTooLarge, projectFileTooLargeError } from './fileLimits';
 
 /** 最近工程列表文件名。 */
 const RECENT_FILE_NAME = 'recent-projects.json';
@@ -292,9 +293,13 @@ export async function confirmUnsavedChanges(
   return decisions[result.response] ?? 'cancel';
 }
 
-/** 读取工程文件文本。 */
+/** 读取工程文件文本（读取前检查体积，防止超大文件拖垮进程）。 */
 export async function readProjectFile(filePath: string): Promise<FileReadResult> {
   try {
+    const stat = await fs.stat(filePath);
+    if (isProjectFileTooLarge(stat.size)) {
+      return { ok: false, error: projectFileTooLargeError(stat.size) };
+    }
     const content = await fs.readFile(filePath, 'utf8');
     return { ok: true, content };
   } catch (error) {

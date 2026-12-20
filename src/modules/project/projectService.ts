@@ -17,18 +17,29 @@ import { getProjectBridge } from '../../core/ipc/bridge';
 import { useDocumentStore } from '../../stores/documentStore';
 import { historyService } from '../history/historyService';
 import { useProjectStore, type RecoveryCandidate } from '../../stores/projectStore';
+import { logAppError, type AppErrorCode } from '../../core/errors/appError';
 
 /** 工程操作结果。 */
 export interface ProjectOperationResult {
   ok: boolean;
   /** 失败原因，成功时为空数组。 */
   errors: string[];
+  /** 失败归类（1.0.1 错误处理规范）：工程 IO / 格式错误。 */
+  errorCode?: Extract<AppErrorCode, 'PROJECT_IO_ERROR' | 'PROJECT_FORMAT_ERROR'>;
   /** 提示文案，供状态栏直接使用。 */
   message?: string;
 }
 
 function fail(errors: string[]): ProjectOperationResult {
   return { ok: false, errors };
+}
+
+function failWithCode(
+  errors: string[],
+  errorCode: NonNullable<ProjectOperationResult['errorCode']>,
+): ProjectOperationResult {
+  logAppError('project', new Error(errors.join('；')), { code: errorCode });
+  return { ok: false, errors, errorCode };
 }
 
 function ok(message: string): ProjectOperationResult {
@@ -95,7 +106,7 @@ export const projectService = {
     });
     const result = await bridge.writeFile(filePath, content);
     if (!result.ok) {
-      return fail([result.error ?? '保存失败']);
+      return failWithCode([result.error ?? '保存失败'], 'PROJECT_IO_ERROR');
     }
     state.markSaved(filePath);
     // 改动已经落盘，自动保存副本不再需要。
@@ -125,7 +136,7 @@ export const projectService = {
     }
     const read = await bridge.readFile(filePath);
     if (!read.ok || read.content === undefined) {
-      return fail([read.error ?? '读取工程文件失败']);
+      return failWithCode([read.error ?? '读取工程文件失败'], 'PROJECT_IO_ERROR');
     }
     const result = projectService.loadContent(read.content, filePath);
     if (!result.ok) {
@@ -143,7 +154,7 @@ export const projectService = {
   loadContent(raw: string, filePath: string | null): ProjectOperationResult {
     const loaded = loadProjectFile(raw);
     if (!loaded.ok || !loaded.document) {
-      return fail(loaded.errors);
+      return failWithCode(loaded.errors, 'PROJECT_FORMAT_ERROR');
     }
     useDocumentStore.getState().loadDocument(loaded.document, filePath);
     useProjectStore

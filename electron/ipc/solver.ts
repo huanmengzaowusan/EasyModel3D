@@ -19,6 +19,10 @@ import path from 'node:path';
 import { app, ipcMain } from 'electron';
 import { IPC_CHANNELS } from './channels';
 import { writeFileAtomic } from './projectFile';
+import {
+  classifySolverFailure,
+  type SolverFailureCode,
+} from './solverErrors';
 
 /** 默认求解超时（毫秒）。 */
 export const DEFAULT_SOLVE_TIMEOUT_MS = 300_000;
@@ -35,6 +39,9 @@ const CCX_EXECUTABLES =
 
 /** 正在运行的求解任务：jobId → 子进程。 */
 const activeJobs = new Map<string, ChildProcess>();
+
+/** 已被用户取消的任务 ID：进程结束后据此归类为 SOLVER_CANCELLED。 */
+const cancelledJobIds = new Set<string>();
 
 /** CalculiX 检测结果。 */
 export interface CalculixCheckResult {
@@ -59,6 +66,8 @@ export interface SolverRunRequest {
 /** 求解结果。 */
 export interface SolverRunResult {
   ok: boolean;
+  /** 失败归类（求解器相关错误），成功时不存在。 */
+  errorCode?: SolverFailureCode;
   solverVersion?: string;
   log?: string;
   datText?: string;
@@ -184,6 +193,7 @@ export function cancelSolverJob(jobId: string): boolean {
   if (!child) {
     return false;
   }
+  cancelledJobIds.add(jobId);
   child.kill();
   activeJobs.delete(jobId);
   return true;
@@ -213,10 +223,10 @@ export async function runSolver(request: SolverRunRequest): Promise<SolverRunRes
 
   const check = await checkCalculix(request.ccxPath);
   if (!check.ok) {
-    return { ok: false, error: check.error };
+    return { ok: false, errorCode: 'SOLVER_FAILED', error: check.error };
   }
   if (!check.available || check.resolvedPath === undefined) {
-    return { ok: false, error: check.guidance ?? '未检测到 CalculiX' };
+    return { ok: false, errorCode: 'SOLVER_NOT_FOUND', error: check.guidance ?? '未检测到 CalculiX' };
   }
 
   const workDir = path.join(
@@ -288,23 +298,32 @@ export async function runSolver(request: SolverRunRequest): Promise<SolverRunRes
   }
 
   const log = [stdout.trim(), stderr.trim()].filter((part) => part !== '').join('\n');
-  if (timedOut) {
+  // 统一归类失败原因：取消 > 超时 > 退出码异常。
+  const wasCancelled = cancelledJobIds.has(request.jobId);
+  cancelledJobIds.delete(request.jobId);
+  const failure = classifySolverFailure({ timedOut, wasCancelled, exitCode });
+  if (failure.code === 'SOLVER_CANCELLED' || failure.code === 'SOLVER_TIMEOUT') {
     if (request.keepFiles !== true) await cleanupTempDir(workDir);
     return {
       ok: false,
+      errorCode: failure.code,
       log,
-      error: `求解超时（${Math.round(timeoutMs / 1000)}s），已终止 CalculiX 进程。输入文件：${
-        request.keepFiles === true ? workDir : '（已清理）'
-      }`,
+      error:
+        failure.code === 'SOLVER_TIMEOUT'
+          ? `${failure.message}（${Math.round(timeoutMs / 1000)}s）。输入文件：${
+              request.keepFiles === true ? workDir : '（已清理）'
+            }`
+          : failure.message,
       ...(request.keepFiles === true ? { workDir } : {}),
     };
   }
-  if (exitCode !== 0) {
+  if (exitCode !== 0 || exitCode === null) {
     if (request.keepFiles !== true) await cleanupTempDir(workDir);
     return {
       ok: false,
+      errorCode: failure.code,
       log: log || 'CalculiX 没有输出日志',
-      error: `CalculiX 退出码为 ${exitCode}，求解失败`,
+      error: failure.message,
       ...(request.keepFiles === true ? { workDir } : {}),
     };
   }
@@ -334,6 +353,7 @@ export async function runSolver(request: SolverRunRequest): Promise<SolverRunRes
     if (request.keepFiles !== true) await cleanupTempDir(workDir);
     return {
       ok: false,
+      errorCode: 'SOLVER_FAILED',
       log,
       error: `读取求解结果文件失败：${error instanceof Error ? error.message : String(error)}`,
       ...(request.keepFiles === true ? { workDir } : {}),

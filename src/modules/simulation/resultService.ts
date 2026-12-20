@@ -21,10 +21,13 @@ import { useDocumentStore } from '../../stores/documentStore';
 import { useResultStore } from '../../stores/resultStore';
 import { materialService } from '../materials/materialService';
 import { viewportController } from '../viewport/viewportController';
+import type { AppErrorCode } from '../../core/errors/appError';
 
 /** 求解并保存结果的界面结果。 */
 export interface SolveOutcome {
   ok: boolean;
+  /** 失败归类（1.0.1 错误处理规范），成功时不存在。 */
+  errorCode?: AppErrorCode;
   errors: string[];
   warnings: string[];
   result?: SimulationResult;
@@ -93,6 +96,7 @@ export async function solveAndStore(): Promise<SolveOutcome> {
     useResultStore.getState().setLog(outcome.log ?? null);
     return {
       ok: false,
+      errorCode: outcome.errorCode,
       errors: outcome.errors,
       warnings: outcome.warnings,
     };

@@ -24,10 +24,13 @@ import { createId, isMeshObject, type ProjectDocument } from '../../core/types/d
 import type { ParsedSolverResult } from '../../core/simulation/solverTypes';
 import { useDocumentStore } from '../../stores/documentStore';
 import { materialService } from '../materials/materialService';
+import { logAppError, type AppErrorCode } from '../../core/errors/appError';
 
 /** 一次求解的完整结果。 */
 export interface SolveCaseResult {
   ok: boolean;
+  /** 失败归类（1.0.1 错误处理规范），成功时不存在。 */
+  errorCode?: AppErrorCode;
   errors: string[];
   warnings: string[];
   input?: SolverInputData;
@@ -90,12 +93,13 @@ function toSolverMaterial(materialId: string): SolverMaterial | null {
 export async function solveCase(document: ProjectDocument): Promise<SolveCaseResult> {
   const simulation = document.simulation;
   if (!simulation) {
-    return { ok: false, errors: ['尚未创建分析工况'], warnings: [] };
+    return { ok: false, errorCode: 'VALIDATION_ERROR', errors: ['尚未创建分析工况'], warnings: [] };
   }
   const meshObject = document.objects.find((object) => object.id === simulation.meshObjectId);
   if (!meshObject || !isMeshObject(meshObject)) {
     return {
       ok: false,
+      errorCode: 'VALIDATION_ERROR',
       errors: [`工况引用的网格对象不存在：${simulation.meshObjectId}`],
       warnings: [],
     };
@@ -104,13 +108,19 @@ export async function solveCase(document: ProjectDocument): Promise<SolveCaseRes
     (object) => object.id === meshObject.mesh.sourceObjectId,
   );
   if (!sourceObject) {
-    return { ok: false, errors: ['网格来源对象已被删除，请重新生成网格'], warnings: [] };
+    return {
+      ok: false,
+      errorCode: 'VALIDATION_ERROR',
+      errors: ['网格来源对象已被删除，请重新生成网格'],
+      warnings: [],
+    };
   }
 
   const validation = validateCase(document);
   if (!validation.ready) {
     return {
       ok: false,
+      errorCode: 'VALIDATION_ERROR',
       errors: validation.errors.map((issue) => issue.message),
       warnings: validation.warnings.map((issue) => issue.message),
     };
@@ -121,6 +131,7 @@ export async function solveCase(document: ProjectDocument): Promise<SolveCaseRes
   if (!material) {
     return {
       ok: false,
+      errorCode: 'VALIDATION_ERROR',
       errors: ['材料缺少弹性模量或泊松比，无法进行静力学分析'],
       warnings: validation.warnings.map((issue) => issue.message),
     };
@@ -134,6 +145,7 @@ export async function solveCase(document: ProjectDocument): Promise<SolveCaseRes
   if (!inputResult.ok) {
     return {
       ok: false,
+      errorCode: 'VALIDATION_ERROR',
       errors: inputResult.errors,
       warnings: validation.warnings.map((issue) => issue.message),
     };
@@ -143,6 +155,7 @@ export async function solveCase(document: ProjectDocument): Promise<SolveCaseRes
   if (!bridge) {
     return {
       ok: false,
+      errorCode: 'VALIDATION_ERROR',
       errors: ['当前环境没有桌面桥接，无法调用 CalculiX（请在 Electron 桌面端运行）'],
       warnings: [],
     };
@@ -156,16 +169,27 @@ export async function solveCase(document: ProjectDocument): Promise<SolveCaseRes
     inpText: inputResult.value.inpText,
   });
   if (!response.ok) {
+    const errorCode: AppErrorCode = response.errorCode ?? 'SOLVER_FAILED';
+    logAppError('simulation.solve', new Error(response.error ?? 'CalculiX 求解失败'), {
+      code: errorCode,
+      jobId,
+    });
     return {
       ok: false,
+      errorCode,
       errors: [response.error ?? 'CalculiX 求解失败'],
       warnings: [],
       log: response.log,
     };
   }
   if (response.frdText === undefined) {
+    logAppError('simulation.solve', new Error('CalculiX 没有返回 job.frd 结果文件'), {
+      code: 'RESULT_PARSE_FAILED',
+      jobId,
+    });
     return {
       ok: false,
+      errorCode: 'RESULT_PARSE_FAILED',
       errors: ['CalculiX 没有返回 job.frd 结果文件'],
       warnings: [],
       log: response.log,
@@ -174,8 +198,13 @@ export async function solveCase(document: ProjectDocument): Promise<SolveCaseRes
 
   const parsed = parseFrd(response.frdText, meshObject.mesh.nodeCount);
   if (!parsed.ok) {
+    logAppError('simulation.solve', new Error(parsed.errors.join('；')), {
+      code: 'RESULT_PARSE_FAILED',
+      jobId,
+    });
     return {
       ok: false,
+      errorCode: 'RESULT_PARSE_FAILED',
       errors: parsed.errors,
       warnings: [],
       log: response.log,

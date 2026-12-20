@@ -2,6 +2,26 @@
 
 本文件记录 EasyModel 3D 的显著变更，格式参考 Keep a Changelog。
 
+## [1.0.1] — 2026-12-20 阶段 A 加固：安全审计与错误处理规范
+
+### 变更
+
+- 统一错误处理规范（阶段 A-A05）：
+  - 新增 `src/core/errors/appError.ts`：12 类应用错误码（工程 IO / 格式、内核、
+    网格、求解器、结果解析与过期）、`AppError`、用户消息提取 `describeError`
+    （不暴露堆栈）与 `logAppError`（阶段 + 错误码 + 非敏感上下文日志）；
+  - 求解链路错误结构化：主进程按「取消 > 超时 > 退出码异常」归类失败原因
+    （`electron/ipc/solverErrors.ts` 纯函数），修复「取消被伪装成求解失败」；
+    取消时状态栏提示「求解已取消」，不再显示为失败；
+  - 求解 / 网格生成 / 工程读写服务失败结果带 `errorCode` 字段；
+  - 工程文件读取增加 256MB 体积上限（`electron/ipc/fileLimits.ts`），防止异常或
+    恶意超大文件拖垮进程。
+- 文档一致性修正（阶段 A-A03）：`requirements.md` 与 `api.md` 更正
+  `analysis.solve` 的实现状态描述（阶段 11 已接入界面）。
+- 新增 `docs/audit/1.0.1-baseline.md`（1.0.0 现状审计与质量基线）与
+  `docs/audit/1.0.1-security-review.md`（IPC 与外部进程安全审计）。
+- 测试：新增错误码归类、体积防护等 17 个用例；全量 536 用例通过。
+
 ## [1.0.0] — 阶段 12：发布和维护（首个正式发布版）
 
 ### 新增

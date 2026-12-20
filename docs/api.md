@@ -848,8 +848,8 @@ cancelSolve(jobId): Promise<boolean>;
 `checkGmsh`、`generateMesh`、`checkCalculix`、`solve`、`cancelSolve`。
 `analysis.mesh`（阶段 9）已启用：打开 `AnalysisDialog`，可完成 Gmsh 检测、网格生成、
 质量查看、面组约束/载荷编辑与工况保存；网格对象在视口中显示为半透明表面加线框。
-`analysis.solve`（阶段 10）仍是 `planned`：求解核心链路已完成，但尚未接入界面按钮，
-禁止用假按钮伪装。
+`analysis.solve`（阶段 10 完成核心链路，阶段 11 接入界面）已实现：真实调用 CalculiX，
+成功后自动打开结果面板；未实现的功能仍由命令注册表 `planned` 状态统一禁用。
 
 `documentStore.setSimulation(simulation)` 写入工程级分析工况，删除网格或其源对象时
 自动清除工况引用，避免打开工程后出现悬空引用。界面不得直接拼装求解器输入。
@@ -933,3 +933,36 @@ exportAnalysisReport(): Promise<ExportOutcome>;
 `sim:export-result` 通道：渲染进程提交「内容 + 默认文件名」，主进程弹出保存对话框
 （CSV / Markdown 过滤器）并原子写入；preload 暴露为
 `window.em3d.simulation.exportResult(content, defaultName)`。
+
+## 26. 统一错误分类与日志规范（1.0.1）
+
+核心模块 `src/core/errors/appError.ts` 定义应用级错误码，几何内核沿用既有
+`GeometryKernelError`（`NOT_READY` 映射 `KERNEL_NOT_READY`，`OPERATION_FAILED`
+映射 `KERNEL_OPERATION_FAILED`），不另建第二套内核错误体系。
+
+| 错误码 | 含义 | 主要产出位置 |
+| --- | --- | --- |
+| `VALIDATION_ERROR` | 输入校验失败（参数非法、工况未就绪等） | simulationService / meshService / caseEditor |
+| `PROJECT_IO_ERROR` | 工程文件读写失败（磁盘、权限、体积超限） | projectService（主进程 `readProjectFile` 含 256MB 上限） |
+| `PROJECT_FORMAT_ERROR` | 工程文件解析 / 迁移 / 校验失败 | projectService.loadContent |
+| `KERNEL_NOT_READY` | 几何内核未就绪 | kernelService / meshService |
+| `KERNEL_OPERATION_FAILED` | 内核运算失败 | meshService / cadService（沿用内核错误） |
+| `MESH_GENERATION_FAILED` | Gmsh 网格生成失败 | meshService |
+| `SOLVER_NOT_FOUND` | 未检测到 CalculiX | 主进程 solver IPC |
+| `SOLVER_FAILED` | 求解器运行失败（退出码异常、进程异常终止） | 主进程 solver IPC |
+| `SOLVER_TIMEOUT` | 求解超时（默认 300s，主进程终止） | 主进程 solver IPC |
+| `SOLVER_CANCELLED` | 求解被用户取消 | 主进程 solver IPC（取消登记表） |
+| `RESULT_PARSE_FAILED` | FRD 结果解析失败 | simulationService |
+| `RESULT_STALE` | 结果已过期 | resultModel 过期判定（1.1.0 扩展） |
+
+约定：
+
+- 服务层失败结果带可选 `errorCode` 字段；界面只展示 `errors` 中的中文消息，
+  不展示错误码、堆栈与诊断上下文。
+- 求解被取消时状态栏提示「求解已取消」（idle 色调），不伪装成求解失败。
+- 主进程 `electron/ipc/solverErrors.ts` 对失败原因归类（取消 > 超时 > 退出码异常），
+  归类逻辑为纯函数并有单元测试。
+- 日志：`logAppError(scope, error, context)` 输出 `[EM3D][scope] stage=... code=...`
+  与明确给定的非敏感上下文；堆栈只进控制台，不进入用户提示。
+- 主进程 `readProjectFile` 在读取前检查体积，超过 256MB 拒绝并返回明确中文错误
+  （纯函数模块 `electron/ipc/fileLimits.ts`，含边界测试）。
