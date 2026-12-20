@@ -58,9 +58,18 @@ app.whenReady().then(async () => {
     await win.loadFile(rendererFile);
     win.webContents.startPainting();
 
+    // 等待 React 完成挂载后再进行交互，否则监听器尚未注册。
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+
     if (process.argv[3] === 'menu') {
       await win.webContents.executeJavaScript(
         "document.querySelectorAll('.em-menubar__trigger')[0].click();",
+      );
+    }
+
+    if (process.argv[3] === 'shortcut') {
+      await win.webContents.executeJavaScript(
+        "window.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true }));",
       );
     }
 

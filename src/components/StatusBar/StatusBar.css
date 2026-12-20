@@ -34,3 +34,7 @@
   background: var(--em-color-success);
   flex: 0 0 auto;
 }
+
+.em-statusbar__dot--warning {
+  background: var(--em-color-warning);
+}

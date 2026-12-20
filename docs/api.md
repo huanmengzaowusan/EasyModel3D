@@ -94,3 +94,22 @@ interface Em3dBridge {
 | `window:minimize` / `window:maximize` / `window:unmaximize` / `window:toggle-maximize` | 渲染 → 主 | 窗口控制                        |
 | `window:close`                                                                         | 渲染 → 主 | 关闭窗口（菜单「文件 → 退出」） |
 | `window:is-maximized`                                                                  | 渲染 → 主 | 查询窗口最大化状态              |
+
+## 6. 快捷键调度
+
+文件：`src/core/commands/shortcuts.ts`（解析）、`src/core/commands/useKeyboardShortcuts.ts`（调度）
+
+```ts
+describeShortcut(event): string;        // 键盘事件 -> 'Ctrl+N'
+canonicalizeShortcut(parts): string;   // 修饰键按固定顺序规范化
+findCommandByShortcut(shortcut): CommandDefinition | undefined;
+```
+
+调度规则：
+
+- 快捷键来自命令注册表的 `shortcut` 字段，菜单、工具栏、对话框共用同一份定义。
+- 修饰键规范化后精确匹配，`Ctrl+Shift+N` 不会误触发 `Ctrl+N`。
+- 已实现的命令直接执行；尚未实现的命令在状态栏显示「「命令名」预计 阶段 X 实现，当前不可用」，
+  提示 4 秒后自动回到「就绪」，状态点同时变为警告色。
+- 输入框、文本域、下拉框与可编辑区域内的按键不触发全局快捷键。
+- 对话框打开期间忽略全局快捷键，避免与对话框交互冲突。

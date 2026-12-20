@@ -25,8 +25,10 @@
 | `tests/components/ModelTree.test.tsx`       | 2    | 工程根节点与分类节点、无对象时明确空状态                                             | 通过 |
 | `tests/components/PropertiesPanel.test.tsx` | 2    | 工程信息展示、未选中时的空状态                                                       | 通过 |
 | `tests/components/StatusBar.test.tsx`       | 1    | 状态、单位、选中对象数量                                                             | 通过 |
+| `tests/unit/shortcuts.test.ts`              | 5    | 快捷键规范化、命令查找、额外修饰键不误触发                                           | 通过 |
+| `tests/components/Shortcuts.test.tsx`       | 3    | 未实现命令给出提示、已实现命令直接执行、对话框期间忽略快捷键                         | 通过 |
 
-合计：**8 个测试文件、23 个用例全部通过**。
+合计：**10 个测试文件、31 个用例全部通过**。
 
 ## 3. 静态检查与构建
 
@@ -41,6 +43,7 @@
 
 - [x] Electron 窗口可实际启动，六个区域渲染正常（见 `screenshots/phase1-ui.png`）。
 - [x] 状态栏显示真实运行时版本（v0.1.0 · Electron 45.8.2），说明 preload 与 IPC 通路可用。
+- [x] 按下 Ctrl+S（尚未实现的命令）时，状态栏显示「「保存工程」预计 阶段 5 实现，当前不可用」。
 - [x] 未实现的命令在菜单与工具栏中均被禁用并标注「未实现」。
 - [x] 模型树与属性面板在无数据时显示明确空状态，没有假数据。
 

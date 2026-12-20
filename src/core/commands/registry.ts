@@ -17,14 +17,22 @@ export interface CommandDefinition {
   description: string;
 }
 
-function defineCommand(
-  id: string,
+/** 命令 ID 保留字面量类型，便于在调用处做穷尽性检查。 */
+function defineCommand<const Id extends string>(
+  id: Id,
   label: string,
   status: CommandStatus,
   phase: string,
   description: string,
   shortcut?: string,
-): CommandDefinition {
+): {
+  id: Id;
+  label: string;
+  shortcut?: string;
+  status: CommandStatus;
+  phase: string;
+  description: string;
+} {
   return { id, label, status, phase, description, shortcut };
 }
 
@@ -106,6 +114,7 @@ export const COMMANDS = {
     'implemented',
     '阶段 1',
     '恢复默认面板宽度与显示状态',
+    'Ctrl+0',
   ),
   'view.toggleTheme': defineCommand(
     'view.toggleTheme',
@@ -160,6 +169,7 @@ export const COMMANDS = {
     'implemented',
     '阶段 1',
     '查看当前可用的快捷键',
+    'F1',
   ),
   'help.about': defineCommand(
     'help.about',
@@ -172,9 +182,12 @@ export const COMMANDS = {
 
 export type CommandId = keyof typeof COMMANDS;
 
+/** 注册表中所有命令的联合类型（保留字面量 ID）。 */
+export type AnyCommand = (typeof COMMANDS)[keyof typeof COMMANDS];
+
 export const PLANNED_BADGE_TEXT = '未实现';
 
-export function getCommand(id: CommandId): CommandDefinition {
+export function getCommand(id: CommandId): AnyCommand {
   const command = COMMANDS[id];
   if (!command) {
     throw new Error(`未注册的命令：${id}`);
@@ -186,6 +199,6 @@ export function isCommandEnabled(id: CommandId): boolean {
   return getCommand(id).status === 'implemented';
 }
 
-export function listCommands(): CommandDefinition[] {
+export function listCommands(): AnyCommand[] {
   return Object.values(COMMANDS);
 }

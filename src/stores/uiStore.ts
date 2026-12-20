@@ -5,10 +5,15 @@ export type ThemeMode = 'dark' | 'light';
 
 export type ActiveTool = 'select' | 'sketch' | 'extrude' | 'cut';
 
+export type StatusTone = 'idle' | 'warning';
+
+export type DialogKind = 'about' | 'shortcuts';
+
 export const PANEL_MIN_WIDTH = 200;
 export const PANEL_MAX_WIDTH = 520;
 export const DEFAULT_TREE_WIDTH = 260;
 export const DEFAULT_PROPERTIES_WIDTH = 288;
+export const STATUS_MESSAGE_TIMEOUT = 4000;
 
 /** localStorage 在部分加载方式下可能不可用，失败时降级为不持久化。 */
 const safeStorage = {
@@ -42,6 +47,8 @@ function clampWidth(width: number): number {
   return Math.min(PANEL_MAX_WIDTH, Math.max(PANEL_MIN_WIDTH, Math.round(width)));
 }
 
+let statusResetTimer: ReturnType<typeof setTimeout> | undefined;
+
 export interface UiState {
   treeVisible: boolean;
   propertiesVisible: boolean;
@@ -50,6 +57,8 @@ export interface UiState {
   activeTool: ActiveTool;
   theme: ThemeMode;
   statusMessage: string;
+  statusTone: StatusTone;
+  activeDialog: DialogKind | null;
   toggleTree: () => void;
   toggleProperties: () => void;
   resetLayout: () => void;
@@ -58,7 +67,9 @@ export interface UiState {
   setActiveTool: (tool: ActiveTool) => void;
   setTheme: (theme: ThemeMode) => void;
   toggleTheme: () => void;
-  setStatusMessage: (message: string) => void;
+  setStatusMessage: (message: string, tone?: StatusTone) => void;
+  openDialog: (kind: DialogKind) => void;
+  closeDialog: () => void;
 }
 
 export const useUiStore = create<UiState>()(
@@ -71,6 +82,8 @@ export const useUiStore = create<UiState>()(
       activeTool: 'select',
       theme: 'dark',
       statusMessage: '就绪',
+      statusTone: 'idle',
+      activeDialog: null,
       toggleTree: () => set((state) => ({ treeVisible: !state.treeVisible })),
       toggleProperties: () => set((state) => ({ propertiesVisible: !state.propertiesVisible })),
       resetLayout: () =>
@@ -86,7 +99,21 @@ export const useUiStore = create<UiState>()(
       setActiveTool: (tool) => set({ activeTool: tool }),
       setTheme: (theme) => set({ theme }),
       toggleTheme: () => set((state) => ({ theme: state.theme === 'dark' ? 'light' : 'dark' })),
-      setStatusMessage: (message) => set({ statusMessage: message }),
+      setStatusMessage: (message, tone = 'idle') => {
+        if (statusResetTimer) {
+          clearTimeout(statusResetTimer);
+          statusResetTimer = undefined;
+        }
+        set({ statusMessage: message, statusTone: tone });
+        if (tone !== 'idle') {
+          statusResetTimer = setTimeout(() => {
+            set({ statusMessage: '就绪', statusTone: 'idle' });
+            statusResetTimer = undefined;
+          }, STATUS_MESSAGE_TIMEOUT);
+        }
+      },
+      openDialog: (kind) => set({ activeDialog: kind }),
+      closeDialog: () => set({ activeDialog: null }),
     }),
     {
       name: 'em3d.ui-layout',

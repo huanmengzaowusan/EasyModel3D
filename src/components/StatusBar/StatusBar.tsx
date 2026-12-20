@@ -8,6 +8,7 @@ export function StatusBar() {
   const document = useDocumentStore((state) => state.document);
   const selectedObjectId = useDocumentStore((state) => state.selectedObjectId);
   const statusMessage = useUiStore((state) => state.statusMessage);
+  const statusTone = useUiStore((state) => state.statusTone);
   const [runtimeInfo, setRuntimeInfo] = useState<Em3dRuntimeInfo | null>(null);
 
   useEffect(() => {
@@ -25,7 +26,12 @@ export function StatusBar() {
   return (
     <footer className="em-statusbar" data-testid="status-bar">
       <div className="em-statusbar__group">
-        <span className="em-statusbar__dot" aria-hidden="true" />
+        <span
+          className={
+            'em-statusbar__dot' + (statusTone === 'warning' ? ' em-statusbar__dot--warning' : '')
+          }
+          aria-hidden="true"
+        />
         <span className="em-statusbar__item">状态：{statusMessage}</span>
       </div>
       <div className="em-statusbar__group">
