@@ -6,9 +6,9 @@
 EasyModel 3D
 ├── 桌面应用层        electron/main.ts、electron/preload.ts、electron/ipc/
 ├── 用户界面层        src/components/
-├── 应用服务层        （规划中，阶段 3 起引入 ModelingService 等）
+├── 应用服务层        src/modules/（视口控制器，阶段 3 起增加建模等服务）
 ├── 核心领域层        src/core/（类型、命令注册表、IPC 契约）
-├── 计算引擎层        src/engines/（规划中，阶段 2 引入 Three.js 渲染器）
+├── 计算引擎层        src/engines/renderer/（Three.js 渲染引擎）
 └── 数据层            src/stores/ + 工程文件（阶段 5 引入）
 ```
 
@@ -25,10 +25,10 @@ EasyModel 3D
 
 ## 3. 状态管理
 
-| Store              | 职责                                       | 持久化                         |
-| ------------------ | ------------------------------------------ | ------------------------------ |
-| `useUiStore`       | 面板显隐与宽度、当前工具、主题、状态栏文案 | localStorage（面板布局与主题） |
-| `useDocumentStore` | 工程文档、选中对象 ID、修改标记            | 否（阶段 5 引入工程文件）      |
+| Store              | 职责                                                 | 持久化                         |
+| ------------------ | ---------------------------------------------------- | ------------------------------ |
+| `useUiStore`       | 面板显隐与宽度、当前工具、主题、状态栏文案、相机坐标 | localStorage（面板布局与主题） |
+| `useDocumentStore` | 工程文档、选中对象 ID、修改标记                      | 否（阶段 5 引入工程文件）      |
 
 界面状态与文档状态分离：UI 布局变化不会污染工程数据，工程数据变化也不会影响布局。
 
@@ -51,20 +51,46 @@ src/
 │   ├── types/     领域类型（文档、模型对象）
 │   ├── commands/  命令注册表
 │   └── ipc/       渲染进程访问桌面能力的入口
+├── engines/       计算引擎（renderer：Three.js 场景、相机、控制与资源管理）
+├── modules/       应用服务（viewport：视口操作门面，阶段 3 起扩展）
 ├── stores/        Zustand 状态
 ├── styles/        设计 token 与全局样式
 └── types/         全局类型声明（Electron 桥接契约）
 ```
 
-## 6. 设计规范
+## 6. 三维视口分层（阶段 2）
+
+```text
+命令注册表 / 视口按钮
+        ↓
+viewportController（应用服务，只暴露视图语义）
+        ↓
+ViewportEngine（拥有 Scene / Camera / Renderer / Controls / 渲染循环）
+        ↓
+Three.js
+```
+
+- `src/engines/renderer/ViewportEngine.ts`：引擎主体，负责创建与释放全部三维资源。
+- `src/engines/renderer/sceneSetup.ts`：场景、相机、灯光、网格、坐标轴与测试立方体的纯构建函数。
+- `src/engines/renderer/fitCamera.ts`：适配模型与重置视角的相机位姿计算（纯函数，可单测）。
+- `src/engines/renderer/dispose.ts`：遍历释放几何体、材质与贴图。
+- `src/engines/renderer/theme.ts`：视口配色，跟随界面明暗主题切换。
+- `src/engines/renderer/viewportRegistry.ts`：登记当前活动引擎，供应用服务调用。
+- `src/modules/viewport/viewportController.ts`：界面与命令层唯一的视口入口。
+
+React 组件 `src/components/Viewport/Viewport.tsx` 只负责挂载引擎、渲染 HUD 与错误提示，
+不直接操作 `scene`。详细决策见 [ADR-0004](decisions/ADR-0004-视口渲染引擎与React生命周期边界.md)。
+
+## 7. 设计规范
 
 - 所有颜色、间距、字体、尺寸、层级定义在 `src/styles/tokens.css`，组件不得硬编码色值。
 - 深色主题为默认值，浅色主题通过 `[data-theme="light"]` 覆盖同名 token。
+- 三维视口配色集中在 `src/engines/renderer/theme.ts`，与界面 token 保持同一套色板。
 - 图标统一使用 Lucide React，尺寸 12 / 14 / 16 px 三档。
 
-## 7. 后续阶段规划
+## 8. 后续阶段规划
 
-- 阶段 2：`src/engines/renderer` 承载 Three.js 场景，React 组件只负责生命周期。
-- 阶段 3：`src/modules/modeling` 提供 ModelingService，工具栏不得直接操作 Three.js 场景。
+- 阶段 3：`src/modules/modeling` 提供 ModelingService，工具栏不得直接操作 Three.js 场景；
+  模型对象挂载到引擎的 `contentRoot`，由引擎负责创建与回收显示网格。
 - 阶段 5：`src/modules/project` 提供工程序列化与文件读写。
 - 阶段 8：所有几何内核调用经 `GeometryKernelAdapter`，UI 组件不得直连内核 API。

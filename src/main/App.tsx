@@ -7,6 +7,7 @@ import { Toolbar } from '../components/Toolbar/Toolbar';
 import type { CommandId } from '../core/commands/registry';
 import { useKeyboardShortcuts } from '../core/commands/useKeyboardShortcuts';
 import { getDesktopBridge } from '../core/ipc/bridge';
+import { viewportController } from '../modules/viewport/viewportController';
 import { useUiStore } from '../stores/uiStore';
 
 export function App() {
@@ -18,6 +19,15 @@ export function App() {
   const toggleTheme = useUiStore((state) => state.toggleTheme);
   const openDialog = useUiStore((state) => state.openDialog);
   const closeDialog = useUiStore((state) => state.closeDialog);
+  const setStatusMessage = useUiStore((state) => state.setStatusMessage);
+
+  /** 视图类命令统一反馈：成功用绿色提示，失败用警告色提示。 */
+  const reportViewportResult = useCallback(
+    (ok: boolean, successMessage: string, failureMessage: string) => {
+      setStatusMessage(ok ? successMessage : failureMessage, ok ? 'success' : 'warning');
+    },
+    [setStatusMessage],
+  );
 
   const runCommand = useCallback(
     (commandId: CommandId) => {
@@ -37,6 +47,38 @@ export function App() {
         case 'view.toggleTheme':
           toggleTheme();
           break;
+        case 'view.resetCamera':
+          reportViewportResult(
+            viewportController.resetView(),
+            '视角已重置',
+            '视口尚未就绪，无法重置视角',
+          );
+          break;
+        case 'view.fitModel':
+          reportViewportResult(
+            viewportController.fitModel(),
+            '视图已适配模型',
+            '视口尚未就绪，无法适配模型',
+          );
+          break;
+        case 'view.toggleGrid': {
+          const result = viewportController.toggleGrid();
+          reportViewportResult(
+            result.ok,
+            result.visible ? '已显示网格辅助线' : '已隐藏网格辅助线',
+            '视口尚未就绪，无法切换网格',
+          );
+          break;
+        }
+        case 'view.toggleAxes': {
+          const result = viewportController.toggleAxes();
+          reportViewportResult(
+            result.ok,
+            result.visible ? '已显示坐标轴' : '已隐藏坐标轴',
+            '视口尚未就绪，无法切换坐标轴',
+          );
+          break;
+        }
         case 'help.about':
           openDialog('about');
           break;
@@ -47,7 +89,7 @@ export function App() {
           console.warn('该命令尚未实现：', commandId);
       }
     },
-    [openDialog, resetLayout, toggleProperties, toggleTheme, toggleTree],
+    [openDialog, reportViewportResult, resetLayout, toggleProperties, toggleTheme, toggleTree],
   );
 
   useKeyboardShortcuts(runCommand);

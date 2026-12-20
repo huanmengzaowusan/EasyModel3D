@@ -1,6 +1,6 @@
 {
   "name": "easymodel3d",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "EasyModel 3D - 面向初学者的轻量级三维 CAD/CAE 建模软件",
@@ -25,21 +25,25 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "capture": "npm run build && electron scripts/capture-screenshot.cjs",
+    "capture:viewport": "npm run build && electron scripts/verify-viewport.cjs",
     "verify": "npm run lint && npm run typecheck && npm run test && npm run build"
   },
   "dependencies": {
+    "lucide-react": "^1.94.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "zustand": "^5.1.0",
-    "lucide-react": "^1.94.0"
+    "three": "^0.187.0",
+    "zustand": "^5.1.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.1",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^6.3.1",
     "@vitest/coverage-v8": "^5.1.2",
     "concurrently": "^10.1.0",
@@ -55,8 +59,7 @@
     "typescript-eslint": "^8.76.0",
     "vite": "^8.4.4",
     "vitest": "^5.1.2",
-    "wait-on": "^9.5.1",
-    "@testing-library/jest-dom": "^8.0.0"
+    "wait-on": "^9.5.1"
   },
   "build": {
     "appId": "com.easymodel3d.app",

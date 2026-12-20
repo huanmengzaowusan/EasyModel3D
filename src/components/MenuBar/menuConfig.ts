@@ -36,6 +36,12 @@ export const MENUS: MenuConfig[] = [
     id: 'view',
     label: '视图',
     items: [
+      { type: 'command', commandId: 'view.resetCamera' },
+      { type: 'command', commandId: 'view.fitModel' },
+      { type: 'separator' },
+      { type: 'command', commandId: 'view.toggleGrid' },
+      { type: 'command', commandId: 'view.toggleAxes' },
+      { type: 'separator' },
       { type: 'command', commandId: 'view.toggleTree' },
       { type: 'command', commandId: 'view.toggleProperties' },
       { type: 'command', commandId: 'view.resetLayout' },

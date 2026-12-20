@@ -26,6 +26,9 @@ interface CommandDefinition {
 3. `implemented` 的命令在 `src/main/App.tsx` 的 `runCommand` 中分发；
    `planned` 的命令无需实现，界面会自动禁用并标注计划阶段。
 
+阶段 2 新增的视图类命令：`view.resetCamera`（Home）、`view.fitModel`、
+`view.toggleGrid`、`view.toggleAxes`。
+
 ## 2. 状态存储
 
 ### useUiStore
@@ -37,9 +40,11 @@ interface CommandDefinition {
 | `activeTool`                        | 当前工具：`select` / `sketch` / `extrude` / `cut` |
 | `theme`                             | `dark` / `light`                                  |
 | `statusMessage`                     | 状态栏文案                                        |
+| `statusTone`                        | `idle` / `warning` / `success`                    |
+| `cameraPosition`                    | 视口回填的相机坐标，未启动视口时为 `null`         |
 
 方法：`toggleTree`、`toggleProperties`、`resetLayout`、`setTreeWidth`、`setPropertiesWidth`、
-`setActiveTool`、`setTheme`、`toggleTheme`、`setStatusMessage`。
+`setActiveTool`、`setTheme`、`toggleTheme`、`setStatusMessage`、`setCameraPosition`。
 
 ### useDocumentStore
 
@@ -62,7 +67,77 @@ interface CommandDefinition {
 - `createEmptyProject(name)`：创建空工程。
 - `groupObjectsByKind(objects)`：按模型树分类归组。
 
-## 4. 桌面桥接（Electron）
+## 4. 视口应用服务
+
+文件：`src/modules/viewport/viewportController.ts`
+
+界面层与命令层操作三维视口的唯一入口，不直接接触渲染引擎。
+
+```ts
+interface ViewportToggleResult {
+  ok: boolean;      // 视口是否可用
+  visible: boolean; // 操作后的显隐状态
+}
+
+viewportController.isReady(): boolean;
+viewportController.resetView(): boolean;        // 重置为默认视角
+viewportController.fitModel(): boolean;         // 适配模型内容
+viewportController.toggleGrid(): ViewportToggleResult;
+viewportController.toggleAxes(): ViewportToggleResult;
+```
+
+视口未挂载或 WebGL 不可用时，所有方法安全返回失败值，由调用方给出明确提示。
+
+## 5. 渲染引擎接口
+
+文件：`src/engines/renderer/ViewportEngine.ts`
+
+```ts
+class ViewportEngine {
+  constructor(options: ViewportEngineOptions);
+
+  readonly scene: THREE.Scene;
+  readonly camera: THREE.PerspectiveCamera;
+  readonly contentRoot: THREE.Group; // 模型内容根节点，阶段 3 起放真实对象
+  readonly error: Error | null; // 初始化失败原因
+  readonly ready: boolean;
+
+  getCameraInfo(): CameraInfo;
+  resetView(): void;
+  fitToContent(): void;
+  setGridVisible(visible: boolean): void;
+  isGridVisible(): boolean;
+  toggleGrid(): boolean;
+  setAxesVisible(visible: boolean): void;
+  isAxesVisible(): boolean;
+  toggleAxes(): boolean;
+  setTheme(theme: ViewportThemeName): void;
+  dispose(): void; // 释放渲染循环、监听器、控制器、几何体、材质与渲染器
+}
+```
+
+构造选项：
+
+| 选项             | 说明                                                       |
+| ---------------- | ---------------------------------------------------------- |
+| `container`      | 承载画布的容器元素，必填                                   |
+| `theme`          | `dark` / `light`，决定视口配色                             |
+| `createRenderer` | 渲染表面工厂，默认创建真实 WebGL 渲染器；测试注入替身      |
+| `onStats`        | 约每 500ms 回传真实渲染统计（FPS、绘制调用、三角面、相机） |
+| `onError`        | WebGL 不可用等初始化失败时回传错误                         |
+
+`dispose()` 可重复调用；调用后渲染循环停止、监听器解除、画布移除。
+
+## 6. 场景构建与相机计算（纯函数）
+
+文件：`src/engines/renderer/sceneSetup.ts`、`src/engines/renderer/fitCamera.ts`
+
+- `createScene(palette)`、`createCamera(aspect)`、`createLights()`、
+  `createGrid(palette)`、`createAxes()`、`createTestCube(palette)`。
+- `computeFitPose(box, camera, direction?, margin?)`：返回适配包围盒所需的
+  `{ position, target, distance }`，可直接单元测试。
+
+## 7. 桌面桥接（Electron）
 
 渲染进程通过 `window.em3d` 访问桌面能力，类型定义见 `src/types/electron.d.ts`，
 统一入口为 `src/core/ipc/bridge.ts`。
@@ -84,7 +159,7 @@ interface Em3dBridge {
 渲染进程必须通过 `getDesktopBridge()` 获取桥接对象，并在桥接缺失时优雅降级
 （例如浏览器中直接打开页面时状态栏显示「浏览器预览模式」）。
 
-## 5. IPC 通道
+## 8. IPC 通道
 
 文件：`electron/ipc/channels.ts`
 
@@ -95,7 +170,7 @@ interface Em3dBridge {
 | `window:close`                                                                         | 渲染 → 主 | 关闭窗口（菜单「文件 → 退出」） |
 | `window:is-maximized`                                                                  | 渲染 → 主 | 查询窗口最大化状态              |
 
-## 6. 快捷键调度
+## 9. 快捷键调度
 
 文件：`src/core/commands/shortcuts.ts`（解析）、`src/core/commands/useKeyboardShortcuts.ts`（调度）
 

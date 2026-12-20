@@ -9,6 +9,7 @@ export function StatusBar() {
   const selectedObjectId = useDocumentStore((state) => state.selectedObjectId);
   const statusMessage = useUiStore((state) => state.statusMessage);
   const statusTone = useUiStore((state) => state.statusTone);
+  const cameraPosition = useUiStore((state) => state.cameraPosition);
   const [runtimeInfo, setRuntimeInfo] = useState<Em3dRuntimeInfo | null>(null);
 
   useEffect(() => {
@@ -28,7 +29,12 @@ export function StatusBar() {
       <div className="em-statusbar__group">
         <span
           className={
-            'em-statusbar__dot' + (statusTone === 'warning' ? ' em-statusbar__dot--warning' : '')
+            'em-statusbar__dot' +
+            (statusTone === 'warning'
+              ? ' em-statusbar__dot--warning'
+              : statusTone === 'success'
+                ? ' em-statusbar__dot--success'
+                : '')
           }
           aria-hidden="true"
         />
@@ -36,7 +42,10 @@ export function StatusBar() {
       </div>
       <div className="em-statusbar__group">
         <span className="em-statusbar__item">单位：{document.lengthUnit}</span>
-        <span className="em-statusbar__item">坐标：—</span>
+        <span className="em-statusbar__item" data-testid="status-bar-camera">
+          坐标：
+          {cameraPosition ? cameraPosition.map((value) => value.toFixed(1)).join(' / ') : '—'}
+        </span>
         <span className="em-statusbar__item">选择对象：{selectedObjectId ? 1 : 0}</span>
       </div>
       <div className="em-statusbar__group em-statusbar__group--end">

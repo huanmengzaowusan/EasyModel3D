@@ -31,10 +31,14 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--em-color-success);
+  background: var(--em-color-text-faint);
   flex: 0 0 auto;
 }
 
 .em-statusbar__dot--warning {
   background: var(--em-color-warning);
+}
+
+.em-statusbar__dot--success {
+  background: var(--em-color-success);
 }

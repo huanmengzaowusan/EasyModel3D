@@ -5,7 +5,7 @@ export type ThemeMode = 'dark' | 'light';
 
 export type ActiveTool = 'select' | 'sketch' | 'extrude' | 'cut';
 
-export type StatusTone = 'idle' | 'warning';
+export type StatusTone = 'idle' | 'warning' | 'success';
 
 export type DialogKind = 'about' | 'shortcuts';
 
@@ -50,6 +50,8 @@ function clampWidth(width: number): number {
 let statusResetTimer: ReturnType<typeof setTimeout> | undefined;
 
 export interface UiState {
+  /** 当前视口相机坐标，由三维视口实时回填。 */
+  cameraPosition: [number, number, number] | null;
   treeVisible: boolean;
   propertiesVisible: boolean;
   treeWidth: number;
@@ -68,6 +70,7 @@ export interface UiState {
   setTheme: (theme: ThemeMode) => void;
   toggleTheme: () => void;
   setStatusMessage: (message: string, tone?: StatusTone) => void;
+  setCameraPosition: (position: [number, number, number] | null) => void;
   openDialog: (kind: DialogKind) => void;
   closeDialog: () => void;
 }
@@ -75,6 +78,7 @@ export interface UiState {
 export const useUiStore = create<UiState>()(
   persist(
     (set) => ({
+      cameraPosition: null,
       treeVisible: true,
       propertiesVisible: true,
       treeWidth: DEFAULT_TREE_WIDTH,
@@ -99,6 +103,7 @@ export const useUiStore = create<UiState>()(
       setActiveTool: (tool) => set({ activeTool: tool }),
       setTheme: (theme) => set({ theme }),
       toggleTheme: () => set((state) => ({ theme: state.theme === 'dark' ? 'light' : 'dark' })),
+      setCameraPosition: (position) => set({ cameraPosition: position }),
       setStatusMessage: (message, tone = 'idle') => {
         if (statusResetTimer) {
           clearTimeout(statusResetTimer);
