@@ -10,6 +10,7 @@
  */
 
 import type { MeshData } from './types';
+import type { SimulationCase } from './types';
 import { computeVonMises, getStressColumns } from './frdParser';
 import type { ParsedSolverResult } from './solverTypes';
 
@@ -77,6 +78,36 @@ export interface SimulationResult {
 export type SimulationResultBuild =
   | { ok: true; value: SimulationResult }
   | { ok: false; errors: string[] };
+
+/** 创建持久化结果的参数。 */
+export interface PersistedResultMeta {
+  resultId: string;
+  caseId: string;
+  /** 求解时工况输入签名。 */
+  inputSignature: string;
+  /** 求解时网格源对象签名。 */
+  sourceObjectSignature: string;
+}
+
+/**
+ * 把会话级求解结果补充追溯信息，变成可随工程持久化的结果。
+ *
+ * 位移/应力数组直接引用会话结果（调用方随即不再使用会话对象），
+ * 单位固定为 mm / MPa / N。
+ */
+export function createPersistedResult(
+  result: SimulationResult,
+  meta: PersistedResultMeta,
+): PersistedSimulationResult {
+  return {
+    ...result,
+    resultId: meta.resultId,
+    caseId: meta.caseId,
+    inputSignature: meta.inputSignature,
+    sourceObjectSignature: meta.sourceObjectSignature,
+    units: RESULT_UNITS,
+  };
+}
 
 /** 取某个场量在所有节点上的数值；结果不存在时返回 null。 */
 export function resultFieldValues(
@@ -276,4 +307,221 @@ export function isResultStale(
     return { stale: true, reason: '网格来源对象已修改，结果可能过期' };
   }
   return { stale: false, reason: null };
+}
+
+/* ------------------------------------------------------------------ */
+/* 1.1.0 结果持久化、有效性判定与历史对比                              */
+/* ------------------------------------------------------------------ */
+
+/** 持久化结果的单位系统声明（当前固定为 mm / MPa / N，禁止隐式换算）。 */
+export interface ResultUnits {
+  length: 'mm';
+  stress: 'MPa';
+  force: 'N';
+}
+
+export const RESULT_UNITS: ResultUnits = { length: 'mm', stress: 'MPa', force: 'N' };
+
+/**
+ * 可随工程持久化的求解结果。
+ *
+ * 在会话级 SimulationResult 之上补充追溯信息：
+ * - resultId：唯一 ID，同一工况可以保留多条历史结果；
+ * - caseId：所属工况；工况删除时结果随之删除（固定策略）；
+ * - inputSignature：求解时工况输入（约束/载荷/求解设置）签名，
+ *   约束或载荷变化后结果自动过期；
+ * - sourceObjectSignature：求解时网格源对象签名，
+ *   源几何修改后结果自动过期；
+ * - meshSourceSignature 沿用 SimulationResult：网格的来源签名快照。
+ */
+export interface PersistedSimulationResult extends SimulationResult {
+  resultId: string;
+  caseId: string;
+  inputSignature: string;
+  sourceObjectSignature: string;
+  units: ResultUnits;
+}
+
+/** 结果有效性状态。 */
+export type ResultStatus = 'valid' | 'stale' | 'corrupt' | 'missing';
+
+/** 结果有效性判定结果；status 不是 valid 时 reason 说明原因。 */
+export interface ResultStatusEvaluation {
+  status: ResultStatus;
+  reason: string | null;
+}
+
+/** evaluateResultStatus 需要的当前工程上下文。 */
+export interface ResultStatusContext {
+  /** 结果引用的工况；null 表示工况已被删除。 */
+  case: SimulationCase | null;
+  /** 结果引用的网格数据；null 表示网格对象已被删除。 */
+  mesh: MeshData | null;
+  /** 工况当前输入签名；工况不存在时为 null。 */
+  currentCaseInputSignature: string | null;
+  /** 网格源对象当前签名；源对象被删除或无法计算时为 null。 */
+  currentSourceObjectSignature: string | null;
+}
+
+/** 检查持久化结果自身数据完整性（长度与数值有限性）。 */
+function findResultDataIssue(result: PersistedSimulationResult): string | null {
+  if (!Number.isInteger(result.nodeCount) || result.nodeCount <= 0) {
+    return `节点数异常：${result.nodeCount}`;
+  }
+  if (!Number.isInteger(result.tetCount) || result.tetCount < 0) {
+    return `单元数异常：${result.tetCount}`;
+  }
+  if (!Array.isArray(result.displacement) || result.displacement.length !== 3 * result.nodeCount) {
+    return `位移数据长度 ${result.displacement?.length ?? '无'} 与节点数 ${result.nodeCount} 不一致`;
+  }
+  if (
+    !Array.isArray(result.displacementMagnitude) ||
+    result.displacementMagnitude.length !== result.nodeCount
+  ) {
+    return `位移量值数据长度与节点数不一致`;
+  }
+  if (result.vonMises !== null && result.vonMises.length !== result.nodeCount) {
+    return `应力数据长度与节点数不一致`;
+  }
+  for (const value of result.displacement) {
+    if (!Number.isFinite(value)) {
+      return '位移数据包含非有限数值（NaN / Infinity）';
+    }
+  }
+  for (const value of result.displacementMagnitude) {
+    if (!Number.isFinite(value)) {
+      return '位移量值数据包含非有限数值';
+    }
+  }
+  if (result.vonMises !== null) {
+    for (const value of result.vonMises) {
+      if (!Number.isFinite(value)) {
+        return '应力数据包含非有限数值（NaN / Infinity）';
+      }
+    }
+  }
+  if (!Number.isFinite(result.maxDisplacement?.value)) {
+    return '最大位移极值数据损坏';
+  }
+  if (
+    result.maxVonMises !== null &&
+    (!Number.isInteger(result.maxVonMises.nodeIndex) || !Number.isFinite(result.maxVonMises.value))
+  ) {
+    return '最大应力极值数据损坏';
+  }
+  return null;
+}
+
+/**
+ * 判定一条持久化结果的当前有效性。
+ *
+ * 规则（与 docs/data-format.md 保持一致）：
+ * - 数据本身损坏（长度不一致、NaN/Infinity）→ corrupt；
+ * - 引用的工况或网格对象已不存在 → missing；
+ * - 网格重新生成（节点/单元数或签名变化）→ stale；
+ * - 源几何签名变化 → stale；
+ * - 工况输入签名变化（约束/载荷/求解设置）→ stale；
+ * - 其余情况 → valid。
+ *
+ * 不使用时间戳判定有效性；视口相机、主题等显示状态不参与判定。
+ */
+export function evaluateResultStatus(
+  result: PersistedSimulationResult,
+  context: ResultStatusContext,
+): ResultStatusEvaluation {
+  const dataIssue = findResultDataIssue(result);
+  if (dataIssue) {
+    return { status: 'corrupt', reason: `结果数据损坏：${dataIssue}` };
+  }
+  if (!context.case) {
+    return { status: 'missing', reason: '结果引用的工况已被删除' };
+  }
+  if (!context.mesh) {
+    return { status: 'missing', reason: '结果引用的网格对象已被删除' };
+  }
+  if (context.mesh.nodeCount !== result.nodeCount || context.mesh.tetCount !== result.tetCount) {
+    return {
+      status: 'stale',
+      reason: '网格已重新生成（节点或单元数变化），结果不再对应当前网格',
+    };
+  }
+  if (context.mesh.sourceSignature !== result.meshSourceSignature) {
+    return { status: 'stale', reason: '网格在求解后已重新生成，结果已过期' };
+  }
+  if (
+    context.currentSourceObjectSignature !== null &&
+    context.currentSourceObjectSignature !== result.sourceObjectSignature
+  ) {
+    return { status: 'stale', reason: '网格来源对象在求解后已被修改，结果已过期' };
+  }
+  if (
+    context.currentCaseInputSignature !== null &&
+    context.currentCaseInputSignature !== result.inputSignature
+  ) {
+    return { status: 'stale', reason: '工况的约束、载荷或求解设置在求解后已修改，结果已过期' };
+  }
+  return { status: 'valid', reason: null };
+}
+
+/** 一次结果对比的摘要。 */
+export interface ResultComparison {
+  /** 两次结果是否属于同一工况。 */
+  sameCase: boolean;
+  /**
+   * 两次结果的网格是否一致（节点数、单元数与网格签名都相同）。
+   * 不同网格的结果只具有参考意义，不能等价比较。
+   */
+  sameGrid: boolean;
+  left: ResultSummary;
+  right: ResultSummary;
+  /** 最大合位移差值（右 - 左，mm）。 */
+  maxDisplacementDelta: number | null;
+  /** 最大 von Mises 应力差值（右 - 左，MPa）；任一侧无应力时为 null。 */
+  maxVonMisesDelta: number | null;
+}
+
+/** 结果历史列表条目摘要。 */
+export interface ResultSummary {
+  resultId: string;
+  solvedAt: string;
+  solverVersion: string | null;
+  nodeCount: number;
+  tetCount: number;
+  maxDisplacement: number;
+  maxVonMises: number | null;
+}
+
+/** 提取结果历史条目摘要。 */
+export function summarizeResult(result: PersistedSimulationResult): ResultSummary {
+  return {
+    resultId: result.resultId,
+    solvedAt: result.solvedAt,
+    solverVersion: result.solverVersion,
+    nodeCount: result.nodeCount,
+    tetCount: result.tetCount,
+    maxDisplacement: result.maxDisplacement.value,
+    maxVonMises: result.maxVonMises ? result.maxVonMises.value : null,
+  };
+}
+
+/** 比较两条结果的极值与网格规模。 */
+export function comparePersistedResults(
+  left: PersistedSimulationResult,
+  right: PersistedSimulationResult,
+): ResultComparison {
+  const sameGrid =
+    left.nodeCount === right.nodeCount &&
+    left.tetCount === right.tetCount &&
+    left.meshSourceSignature === right.meshSourceSignature;
+  return {
+    sameCase: left.caseId === right.caseId,
+    sameGrid,
+    left: summarizeResult(left),
+    right: summarizeResult(right),
+    maxDisplacementDelta: right.maxDisplacement.value - left.maxDisplacement.value,
+    maxVonMisesDelta:
+      left.maxVonMises && right.maxVonMises
+        ? right.maxVonMises.value - left.maxVonMises.value
+        : null,
+  };
 }

@@ -1,13 +1,32 @@
 /**
- * 分析结果应用服务（阶段 11）。
+ * 分析结果应用服务（1.1.0）。
  *
- * 求解 → 结果建模 → 状态保存 → 视口云图 → 导出（CSV / 报告）的统一入口。
+ * 求解 → 结果建模 → 持久化到工程 → 状态保存 → 视口云图 → 导出（CSV / 报告）的统一入口。
  * 界面与命令层只通过本服务访问结果能力；本服务不伪造任何结果，
- * 求解失败、结果与网格不一致时都给出明确错误。
+ * 求解失败、结果与网格不一致、结果过期时都给出明确错误。
+ *
+ * 1.1.0 新增：
+ * - 求解成功后结果与工况绑定并写入工程（solution history，可追溯）；
+ * - 打开工程后自动恢复激活工况的最近结果面板（云图仅对有效结果显示）；
+ * - 结果有效性统一由 evaluateResultStatus 判定，过期结果禁止导出；
+ * - 同一工况保留多次求解记录，可查看历史与极值对比。
  */
 
 import type { BufferGeometry } from 'three';
-import { buildSimulationResult, type SimulationResult } from '../../core/simulation/resultModel';
+import {
+  buildSimulationResult,
+  comparePersistedResults,
+  createPersistedResult,
+  evaluateResultStatus,
+  type PersistedSimulationResult,
+  type ResultComparison,
+  type ResultStatusEvaluation,
+} from '../../core/simulation/resultModel';
+import {
+  computeCaseInputSignature,
+  listCaseResults,
+  removeResultFromState,
+} from '../../core/simulation/caseEditor';
 import {
   buildDisplacementCsv,
   buildStressCsv,
@@ -15,8 +34,9 @@ import {
 import { buildAnalysisReport } from '../../core/postprocess/report';
 import { createResultSurfaceGeometry } from '../../engines/geometry/resultDisplayGeometry';
 import { getSimulationBridge } from '../../core/ipc/bridge';
-import { isMeshObject, type ProjectDocument } from '../../core/types/document';
-import { solveCurrentCase, type SolveCaseResult } from './simulationService';
+import { computeObjectSignature } from '../../core/cad/signature';
+import { createId, isMeshObject, type ProjectDocument } from '../../core/types/document';
+import { solveCase, type SolveCaseResult } from './simulationService';
 import { useDocumentStore } from '../../stores/documentStore';
 import { useResultStore } from '../../stores/resultStore';
 import { materialService } from '../materials/materialService';
@@ -30,7 +50,7 @@ export interface SolveOutcome {
   errorCode?: AppErrorCode;
   errors: string[];
   warnings: string[];
-  result?: SimulationResult;
+  result?: PersistedSimulationResult;
   /** 用于状态栏的一句话摘要。 */
   message?: string;
 }
@@ -57,7 +77,7 @@ export function clearResultOverlay(): void {
 /**
  * 把当前结果状态同步到三维视口。
  *
- * 无结果、云图被隐藏、网格对象缺失或场量数据缺失时清除覆盖层；
+ * 无结果、云图被隐藏、网格对象缺失或结果过期时清除覆盖层；
  * 场量与变形比例变化时重建几何（原始工程数据不受影响）。
  */
 export function syncResultOverlay(): void {
@@ -66,12 +86,17 @@ export function syncResultOverlay(): void {
     clearResultOverlay();
     return;
   }
-  const meshObject = findMeshObject(useDocumentStore.getState().document, result.meshObjectId);
-  if (!meshObject || meshObject.mesh.sourceSignature !== result.meshSourceSignature) {
+  const status = evaluateResultStatus(result, buildStatusContext(result));
+  if (status.status !== 'valid') {
     clearResultOverlay();
     return;
   }
-  const built = createResultSurfaceGeometry(meshObject.mesh, result, field, deformationScale);
+  const built = createResultSurfaceGeometry(
+    findMeshObject(useDocumentStore.getState().document, result.meshObjectId)!.mesh,
+    result,
+    field,
+    deformationScale,
+  );
   if (!built) {
     clearResultOverlay();
     return;
@@ -88,10 +113,18 @@ function findMeshObject(document: ProjectDocument, objectId: string) {
   return object && isMeshObject(object) ? object : null;
 }
 
-/** 求解当前工程工况并把真实结果写入结果状态与视口。 */
+/** 求解当前激活工况并把真实结果写入工程、结果状态与视口。 */
 export async function solveAndStore(): Promise<SolveOutcome> {
   const document = useDocumentStore.getState().document;
-  const outcome: SolveCaseResult = await solveCurrentCase();
+  const simState = document.simulation;
+  if (!simState || simState.cases.length === 0) {
+    return {
+      ok: false,
+      errors: ['尚未创建分析工况，请先在「分析 → 前处理」创建工况'],
+      warnings: [],
+    };
+  }
+  const outcome: SolveCaseResult = await solveCase(document);
   if (!outcome.ok || !outcome.result) {
     useResultStore.getState().setLog(outcome.log ?? null);
     return {
@@ -102,14 +135,16 @@ export async function solveAndStore(): Promise<SolveOutcome> {
     };
   }
 
-  const meshObject = document.simulation
-    ? findMeshObject(document, document.simulation.meshObjectId)
+  const targetCaseId = outcome.caseId;
+  const caseDefinition = simState.cases.find((item) => item.id === targetCaseId) ?? null;
+  const meshObject = caseDefinition
+    ? findMeshObject(document, caseDefinition.meshObjectId)
     : null;
-  if (!meshObject) {
+  if (!caseDefinition || !meshObject) {
     useResultStore.getState().setLog(outcome.log ?? null);
     return {
       ok: false,
-      errors: ['结果对应的网格对象不存在，无法生成云图'],
+      errors: ['结果对应的工况或网格对象不存在，无法生成云图'],
       warnings: outcome.warnings,
     };
   }
@@ -123,18 +158,160 @@ export async function solveAndStore(): Promise<SolveOutcome> {
     return { ok: false, errors: built.errors, warnings: outcome.warnings };
   }
 
-  const result = built.value;
-  useResultStore.getState().setResult(result, outcome.log ?? null);
+  // 持久化：结果与工况、输入签名、源对象签名绑定，随工程保存。
+  const sourceObject = document.objects.find(
+    (item) => item.id === meshObject.mesh.sourceObjectId,
+  );
+  const sourceObjectSignature = sourceObject
+    ? computeObjectSignature(sourceObject, document.objects)
+    : meshObject.mesh.sourceSignature;
+  const persisted = createPersistedResult(built.value, {
+    resultId: createId('result'),
+    caseId: caseDefinition.id,
+    inputSignature: computeCaseInputSignature(caseDefinition),
+    sourceObjectSignature,
+  });
+
+  const current = useDocumentStore.getState();
+  const nextState = current.document.simulation ?? { cases: [], results: [] };
+  useDocumentStore
+    .getState()
+    .setSimulation({ ...nextState, results: [...nextState.results, persisted] });
+
+  useResultStore.getState().setResult(persisted, outcome.log ?? null);
   syncResultOverlay();
-  const solverText = result.solverVersion ? `CalculiX ${result.solverVersion}` : 'CalculiX';
+  const solverText = persisted.solverVersion ? `CalculiX ${persisted.solverVersion}` : 'CalculiX';
   return {
     ok: true,
     errors: [],
     warnings: outcome.warnings,
-    result,
-    message: `${solverText} 求解完成：最大合位移 ${result.maxDisplacement.value.toFixed(4)} mm`,
+    result: persisted,
+    message: `${solverText} 求解完成：最大合位移 ${persisted.maxDisplacement.value.toFixed(4)} mm（工况「${caseDefinition.name}」）`,
   };
 }
+
+/* ------------------------------------------------------------------ */
+/* 有效性判定与历史                                                     */
+/* ------------------------------------------------------------------ */
+
+/** 组装结果有效性判定所需的当前工程上下文。 */
+function buildStatusContext(result: PersistedSimulationResult) {
+  const document = useDocumentStore.getState().document;
+  const simState = document.simulation;
+  const caseDefinition = simState?.cases.find((item) => item.id === result.caseId) ?? null;
+  const meshObject = findMeshObject(document, result.meshObjectId);
+  const sourceObject = meshObject
+    ? (document.objects.find((item) => item.id === meshObject.mesh.sourceObjectId) ?? null)
+    : null;
+  return {
+    case: caseDefinition,
+    mesh: meshObject?.mesh ?? null,
+    currentCaseInputSignature: caseDefinition ? computeCaseInputSignature(caseDefinition) : null,
+    currentSourceObjectSignature: sourceObject
+      ? computeObjectSignature(sourceObject, document.objects)
+      : null,
+  };
+}
+
+/** 判定指定结果的当前有效性（供界面显示与导出闸门）。 */
+export function getResultStatus(result: PersistedSimulationResult): ResultStatusEvaluation {
+  return evaluateResultStatus(result, buildStatusContext(result));
+}
+
+/** 列出指定工况的全部历史结果（从新到旧）；缺省为激活工况。 */
+export function listHistory(caseId?: string): PersistedSimulationResult[] {
+  const simState = useDocumentStore.getState().document.simulation;
+  if (!simState) {
+    return [];
+  }
+  const target = caseId ?? resolveActiveCaseId(simState);
+  return target ? listCaseResults(simState, target) : [];
+}
+
+function resolveActiveCaseId(simState: NonNullable<ProjectDocument['simulation']>): string | null {
+  const active =
+    simState.cases.find((item) => item.id === simState.activeCaseId) ?? simState.cases[0] ?? null;
+  return active ? active.id : null;
+}
+
+/** 查看历史结果：写入结果面板并尝试恢复云图（过期结果不显示云图）。 */
+export function viewResult(resultId: string): { ok: boolean; errors: string[] } {
+  const all = useDocumentStore.getState().document.simulation?.results ?? [];
+  const target = all.find((item) => item.resultId === resultId);
+  if (!target) {
+    return { ok: false, errors: [`结果不存在：${resultId}`] };
+  }
+  useResultStore.getState().setResult(target, null);
+  syncResultOverlay();
+  const status = getResultStatus(target);
+  if (status.status !== 'valid') {
+    return { ok: true, errors: [status.reason ?? '结果已过期'] };
+  }
+  return { ok: true, errors: [] };
+}
+
+/** 删除一条历史结果；若正在显示则清空结果面板。 */
+export function deleteResult(resultId: string): { ok: boolean; errors: string[]; message?: string } {
+  const current = useDocumentStore.getState();
+  const simState = current.document.simulation;
+  if (!simState) {
+    return { ok: false, errors: ['工程中没有求解结果'] };
+  }
+  const outcome = removeResultFromState(simState, resultId);
+  if (!outcome.removed) {
+    return { ok: false, errors: [`结果不存在：${resultId}`] };
+  }
+  current.setSimulation(outcome.state);
+  const displayed = useResultStore.getState().result;
+  if (displayed?.resultId === resultId) {
+    useResultStore.getState().clearResult();
+    clearResultOverlay();
+  }
+  return { ok: true, errors: [], message: '已删除该条求解结果' };
+}
+
+/** 对比两条历史结果的极值与网格规模。 */
+export function compareHistory(
+  leftId: string,
+  rightId: string,
+): { ok: boolean; errors: string[]; comparison?: ResultComparison } {
+  const all = useDocumentStore.getState().document.simulation?.results ?? [];
+  const left = all.find((item) => item.resultId === leftId);
+  const right = all.find((item) => item.resultId === rightId);
+  if (!left || !right) {
+    return { ok: false, errors: ['请选择两条要对比的历史结果'] };
+  }
+  return { ok: true, errors: [], comparison: comparePersistedResults(left, right) };
+}
+
+/* ------------------------------------------------------------------ */
+/* 打开工程后的结果恢复                                                 */
+/* ------------------------------------------------------------------ */
+
+/**
+ * 打开 / 新建工程后恢复结果面板。
+ *
+ * 有激活工况且存在历史结果 → 显示最近一条（过期则同步给出提示、不显示云图）；
+ * 没有任何结果 → 清空结果面板。损坏结果由 evaluateResultStatus 隔离。
+ */
+export function restoreResultsFromDocument(): void {
+  const history = listHistory();
+  const latest = history[0];
+  if (!latest) {
+    resetResults();
+    return;
+  }
+  useResultStore.getState().setResult(latest, null);
+  syncResultOverlay();
+  const status = getResultStatus(latest);
+  if (status.status !== 'valid') {
+    useResultStore.getState().setLog(status.reason ?? null);
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* 导出（仅有效结果）                                                   */
+/* ------------------------------------------------------------------ */
 
 /** 导出文件到磁盘（保存对话框 + 原子写入，文件操作在主进程）。 */
 async function exportTextFile(
@@ -163,32 +340,53 @@ function safeFileName(name: string): string {
   return name.replace(/[\\/:*?"<>|]/g, '_').trim() || '未命名工程';
 }
 
+/** 取当前显示结果；无效（过期/损坏/引用缺失）时返回明确错误，禁止导出。 */
+function requireValidResult(): { result: PersistedSimulationResult } | { errors: string[] } {
+  const { result } = useResultStore.getState();
+  if (!result) {
+    return { errors: ['当前没有可导出的求解结果'] };
+  }
+  const status = getResultStatus(result);
+  if (status.status !== 'valid') {
+    return { errors: [`结果不可导出：${status.reason ?? '结果已过期'}。请重新求解后再导出`] };
+  }
+  return { result };
+}
+
 /** 导出节点位移 CSV（mm）。 */
 export async function exportDisplacementCsv(): Promise<ExportOutcome> {
-  const { result } = useResultStore.getState();
-  const meshObject = result
-    ? findMeshObject(useDocumentStore.getState().document, result.meshObjectId)
-    : null;
-  if (!result || !meshObject) {
-    return { ok: false, canceled: false, errors: ['当前没有可导出的求解结果'] };
+  const checked = requireValidResult();
+  if ('errors' in checked) {
+    return { ok: false, canceled: false, errors: checked.errors };
+  }
+  const meshObject = findMeshObject(
+    useDocumentStore.getState().document,
+    checked.result.meshObjectId,
+  );
+  if (!meshObject) {
+    return { ok: false, canceled: false, errors: ['结果对应的网格对象不存在'] };
   }
   const projectName = safeFileName(useDocumentStore.getState().document.name);
   return exportTextFile(
-    buildDisplacementCsv(meshObject.mesh, result),
+    buildDisplacementCsv(meshObject.mesh, checked.result),
     `${projectName}-位移.csv`,
   );
 }
 
 /** 导出节点 von Mises 应力 CSV（MPa）；无应力结果时给出明确错误。 */
 export async function exportStressCsv(): Promise<ExportOutcome> {
-  const { result } = useResultStore.getState();
-  const meshObject = result
-    ? findMeshObject(useDocumentStore.getState().document, result.meshObjectId)
-    : null;
-  if (!result || !meshObject) {
-    return { ok: false, canceled: false, errors: ['当前没有可导出的求解结果'] };
+  const checked = requireValidResult();
+  if ('errors' in checked) {
+    return { ok: false, canceled: false, errors: checked.errors };
   }
-  const csv = buildStressCsv(meshObject.mesh, result);
+  const meshObject = findMeshObject(
+    useDocumentStore.getState().document,
+    checked.result.meshObjectId,
+  );
+  if (!meshObject) {
+    return { ok: false, canceled: false, errors: ['结果对应的网格对象不存在'] };
+  }
+  const csv = buildStressCsv(meshObject.mesh, checked.result);
   if (!csv) {
     return {
       ok: false,
@@ -202,12 +400,16 @@ export async function exportStressCsv(): Promise<ExportOutcome> {
 
 /** 生成并导出 Markdown 分析报告。 */
 export async function exportAnalysisReport(): Promise<ExportOutcome> {
-  const state = useResultStore.getState();
+  const checked = requireValidResult();
+  if ('errors' in checked) {
+    return { ok: false, canceled: false, errors: checked.errors };
+  }
   const document = useDocumentStore.getState().document;
-  const { result } = state;
-  const meshObject = result ? findMeshObject(document, result.meshObjectId) : null;
-  if (!result || !meshObject || !document.simulation) {
-    return { ok: false, canceled: false, errors: ['当前没有可导出的求解结果'] };
+  const result = checked.result;
+  const meshObject = findMeshObject(document, result.meshObjectId);
+  const caseDefinition = document.simulation?.cases.find((item) => item.id === result.caseId);
+  if (!meshObject || !caseDefinition) {
+    return { ok: false, canceled: false, errors: ['结果对应的工况或网格对象不存在'] };
   }
 
   const sourceObject = document.objects.find(
@@ -220,7 +422,7 @@ export async function exportAnalysisReport(): Promise<ExportOutcome> {
   const report = buildAnalysisReport({
     projectName: document.name,
     mesh: meshObject.mesh,
-    simulation: document.simulation,
+    simulation: caseDefinition,
     material: material
       ? {
           name: material.name,
@@ -238,19 +440,16 @@ export async function exportAnalysisReport(): Promise<ExportOutcome> {
   return exportTextFile(report, `${projectName}-分析报告.md`);
 }
 
-/** 当前结果是否对应可用的网格（供界面判断导出与云图控制是否可用）。 */
+/** 当前结果是否可导出（有效且引用完整，供界面判断按钮可用性）。 */
 export function hasExportableResult(): boolean {
   const { result } = useResultStore.getState();
   if (!result) {
     return false;
   }
-  return (
-    findMeshObject(useDocumentStore.getState().document, result.meshObjectId) !== null &&
-    useDocumentStore.getState().document.simulation !== undefined
-  );
+  return getResultStatus(result).status === 'valid';
 }
 
-/** 清空结果状态（新建 / 打开工程时调用），同时清除云图覆盖层。 */
+/** 清空结果状态（新建工程时调用），同时清除云图覆盖层。 */
 export function resetResults(): void {
   clearResultOverlay();
   useResultStore.getState().clearResult();

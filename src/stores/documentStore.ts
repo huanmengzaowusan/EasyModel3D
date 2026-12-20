@@ -199,22 +199,44 @@ export const useDocumentStore = create<DocumentState>()((set, get) => ({
     }
     set((current) => {
       const objects = current.document.objects.filter((item) => item.id !== id);
-      const simulation = current.document.simulation;
-      // 工况依赖网格，网格又依赖源对象；任一被删除都清除工况，避免悬空引用。
-      const meshInvalidated =
-        simulation !== undefined &&
-        (simulation.meshObjectId === id ||
-          objects.some(
-            (item) =>
-              item.kind === 'mesh' &&
-              item.mesh.sourceObjectId === id &&
-              item.id === simulation.meshObjectId,
-          ));
+      // 1.1.0 多工况：删除网格对象或其源对象时，引用它们的工况连同结果一并移除，
+      // 避免悬空引用（与 1.0.x 单工况清除策略保持一致）。
+      let simulation = current.document.simulation;
+      if (simulation) {
+        const invalidatedCaseIds = new Set(
+          simulation.cases
+            .filter((item) => {
+              if (item.meshObjectId === id) {
+                return true;
+              }
+              const mesh = objects.find(
+                (object) => object.id === item.meshObjectId && object.kind === 'mesh',
+              );
+              return mesh?.kind === 'mesh' && mesh.mesh.sourceObjectId === id;
+            })
+            .map((item) => item.id),
+        );
+        if (invalidatedCaseIds.size > 0) {
+          const cases = simulation.cases.filter((item) => !invalidatedCaseIds.has(item.id));
+          // 全部工况被移除时整个仿真状态一并清除，工程回到「尚未创建分析」。
+          simulation =
+            cases.length === 0
+              ? undefined
+              : {
+                  activeCaseId:
+                    simulation.activeCaseId && invalidatedCaseIds.has(simulation.activeCaseId)
+                      ? cases[0].id
+                      : simulation.activeCaseId,
+                  cases,
+                  results: simulation.results.filter((item) => !invalidatedCaseIds.has(item.caseId)),
+                };
+        }
+      }
       return {
         document: {
           ...current.document,
           objects,
-          ...(meshInvalidated ? { simulation: undefined } : {}),
+          simulation,
         },
         // 删除的正是当前选中对象时必须清理选择，避免属性面板残留旧引用。
         selectedObjectId: current.selectedObjectId === id ? null : current.selectedObjectId,

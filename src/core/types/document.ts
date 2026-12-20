@@ -8,16 +8,17 @@
 import type { MaterialSnapshot } from '../materials/types';
 import type { FeatureDefinition, SolidSource } from '../cad/types';
 import type { SketchData } from '../sketch/types';
-import type { MeshData, SimulationCase } from '../simulation/types';
+import type { MeshData, SimulationState } from '../simulation/types';
 
 /**
  * 工程文档结构版本。
  *
  * 阶段 8 升级为 1.1：新增草图（sketch）、特征（feature）与实体（solid）三类对象。
  * 阶段 9 升级为 1.2：网格对象获得网格数据（mesh），工程文档增加可选分析工况（simulation）。
+ * 1.1.0 升级为 1.3：simulation 从单工况变为多工况容器（cases + results + activeCaseId）。
  * 历史版本的工程文件由 core/project/migrations.ts 逐级迁移到当前版本。
  */
-export const SCHEMA_VERSION = '1.2';
+export const SCHEMA_VERSION = '1.3';
 
 export type Vec3 = [number, number, number];
 
@@ -85,11 +86,12 @@ export interface ProjectDocument {
    */
   materials?: MaterialSnapshot[];
   /**
-   * 阶段 9：分析工况（单工况）。
+   * 1.1.0：分析仿真状态（多工况 + 持久化结果）。
    *
-   * 包含网格对象引用、边界条件与载荷；未开展分析时不写入该字段。
+   * 包含工况列表、求解结果列表与当前激活工况；未开展分析时不写入该字段。
+   * 1.2 及更早版本的单工况由迁移链包装为 `cases: [旧工况]`。
    */
-  simulation?: SimulationCase;
+  simulation?: SimulationState;
 }
 
 export interface ModelObjectBase {

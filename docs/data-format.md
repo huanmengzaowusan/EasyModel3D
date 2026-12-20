@@ -1,8 +1,8 @@
 # 工程文件格式
 
 > 状态：**已实现**（阶段 5 持久化、阶段 7 材料快照、阶段 8 草图 / 特征 / 实体、
-> 阶段 9 网格与分析工况）。
-> 当前容器版本 **v1.2**。
+> 阶段 9 网格与工况、1.1.0 多工况与结果持久化）。
+> 当前容器版本 **v1.3**。
 
 ## 1. 文件容器
 
@@ -26,7 +26,7 @@
 | --------------- | ------ | ----------------------------------------- |
 | `format`        | string | 固定为 `em3d`，用于识别非本程序产生的文件 |
 | `application`   | string | 写入程序名，当前为 `EasyModel 3D`         |
-| `schemaVersion` | string | 容器版本号，当前为 `1.2`，迁移链依据      |
+| `schemaVersion` | string | 容器版本号，当前为 `1.3`，迁移链依据      |
 | `createdAt`     | string | 工程首次创建时间（ISO 8601）              |
 | `modifiedAt`    | string | 最近一次保存时间（ISO 8601）              |
 
@@ -34,14 +34,14 @@
 
 | 字段            | 类型   | 说明                               |
 | --------------- | ------ | ---------------------------------- |
-| `schemaVersion` | string | 文档版本号，当前为 `1.2`           |
+| `schemaVersion` | string | 文档版本号，当前为 `1.3`           |
 | `projectId`     | string | 工程唯一 ID，创建后不再变化        |
 | `name`          | string | 工程名称                           |
 | `lengthUnit`    | string | 长度单位：`mm` / `cm` / `m` / `in` |
 | `massUnit`      | string | 质量单位：`kg` / `g` / `t`         |
 | `objects`       | array  | 模型对象列表                       |
 | `materials`     | array  | 材料快照（阶段 7 起，可选）        |
-| `simulation`    | object | 单分析工况（阶段 9 起，可选）      |
+| `simulation`    | object | 仿真状态：多工况 + 持久化结果（1.1.0 起，可选） |
 
 模型对象：
 
@@ -198,22 +198,80 @@
 - `sourceSignature` 与源对象当前签名不一致时网格被判定为过期，禁止求解。
 - `surfaceGroups` 按 Gmsh 几何面实体 tag 分组，是边界条件与载荷的施加目标。
 
-工程级单分析工况 `document.simulation`：
+### 3.3 仿真状态：多工况与持久化结果（1.1.0 起）
+
+工程级仿真状态 `document.simulation`（1.2 及更早版本的单工况由迁移链包装）：
+
+```json
+{
+  "activeCaseId": "case-1",
+  "cases": [ { "...": "分析工况，结构见下" } ],
+  "results": [ { "...": "持久化求解结果，结构见下" } ]
+}
+```
+
+分析工况（`SimulationCase`）：
 
 ```json
 {
   "id": "case-1",
-  "name": "悬臂梁",
+  "name": "悬臂梁粗网格",
+  "description": "单元尺寸 5mm",
   "meshObjectId": "mesh-1a2b3c4d",
   "boundaryConditions": [{ "id": "fix-1", "kind": "fixed-support", "faceGroupEntityTags": [1] }],
   "loads": [
     { "id": "load-1", "kind": "force", "faceGroupEntityTags": [2], "components": [0, -1000, 0] },
     { "id": "load-2", "kind": "pressure", "faceGroupEntityTags": [3], "value": 1 }
-  ]
+  ],
+  "solverSettings": { "timeoutMs": 300000 },
+  "createdAt": "2026-12-20T00:00:00.000Z",
+  "modifiedAt": "2026-12-20T08:00:00.000Z"
 }
 ```
 
 - 力单位 N，压力单位 MPa（= N/mm²）；未知 BC/载荷类型必须报错，不允许静默忽略。
+- `description` 与 `solverSettings` 可选；`createdAt` / `modifiedAt` 必填。
+- `activeCaseId` 失效（指向不存在的工况）时**警告**，运行时回退到第一个工况。
+
+持久化求解结果（`PersistedSimulationResult`）：
+
+```json
+{
+  "resultId": "result-1a2b3c4d",
+  "caseId": "case-1",
+  "meshObjectId": "mesh-1a2b3c4d",
+  "meshSourceSignature": "primitive:box:...",
+  "sourceObjectSignature": "primitive:box:...",
+  "inputSignature": "a1b2c3d4",
+  "solverVersion": "2.22",
+  "solvedAt": "2026-12-20T08:00:00.000Z",
+  "nodeCount": 192,
+  "tetCount": 536,
+  "displacement": [0, 0, 0, 0.01, 0, 0],
+  "displacementMagnitude": [0, 0.01],
+  "vonMises": [0, 12.5],
+  "maxDisplacement": { "nodeIndex": 1, "value": 0.01 },
+  "maxVonMises": { "nodeIndex": 1, "value": 12.5 },
+  "minVonMises": { "nodeIndex": 0, "value": 0 },
+  "warnings": [],
+  "units": { "length": "mm", "stress": "MPa", "force": "N" }
+}
+```
+
+- **绑定关系**：每条结果必须绑定 `caseId`（所属工况）与 `meshObjectId` + 网格签名
+  （求解时网格），不允许只靠数组下标对应。
+- **有效性判定使用签名而不是时间戳**（`evaluateResultStatus`）：
+  - `corrupt`：结果数据本身损坏（数组长度与节点数不一致、包含 NaN/Infinity）；
+  - `missing`：引用的工况或网格对象已不存在；
+  - `stale`：网格重新生成（节点/单元数或 `meshSourceSignature` 变化）、
+    源几何修改（`sourceObjectSignature` 变化）、或工况输入变化
+    （`inputSignature` 覆盖约束、载荷与求解设置的内容）；
+  - `valid`：其余情况。视口相机、主题等显示状态不参与判定。
+- **结果保留策略**：同一工况可保留多次求解记录（历史可追溯，新结果追加不覆盖）；
+  **删除工况时其全部结果一并删除**（固定策略，结果离开工况无法判定有效性）。
+- **结果存储策略（ADR-0014）**：结果内嵌 `.em3d`（方案 A），与现有网格内嵌约定、
+  原子写入一致；实测教学规模结果（约 200 节点 ~ 数千节点）JSON 增量在数百 KB 量级，
+  不需要独立的资源文件方案。工程文件读取体积上限 256MB 保护不变。
 - 阶段 10 的 `.inp`、`.frd`、求解日志默认不写入工程文件；输入文本与日志通过求解结果
   返回，`keepFiles` 调试开关可保留临时工作目录以便复现。
 
@@ -257,10 +315,13 @@
 
 `schemaVersion` 必须存在，迁移链以「源版本」为键逐级向上迁移：
 
-| 源版本 | 目标版本 | 迁移规则                                                            |
-| ------ | -------- | ------------------------------------------------------------------- |
-| `0.9`  | `1.0`    | 扁平日历文档补上 `manifest` 包装层（阶段 5 之前设计稿约定的格式）   |
-| `1.0`  | `1.1`    | 无字段改写（对象载荷为新增可选内容）；容器版本随阶段 8 统一升到 1.1 |
+| 源版本 | 目标版本 | 迁移规则                                                                       |
+| ------ | -------- | ------------------------------------------------------------------------------ |
+| `0.9`  | `1.0`    | 扁平日历文档补上 `manifest` 包装层（阶段 5 之前设计稿约定的格式）              |
+| `1.0`  | `1.1`    | 无字段改写（对象载荷为新增可选内容）；容器版本随阶段 8 统一升到 1.1            |
+| `1.1`  | `1.2`    | 无字段改写（网格数据与单工况为新增可选内容）；容器版本随阶段 9 升到 1.2        |
+| `1.2`  | `1.3`    | 单工况 `simulation` 包装为多工况容器（`cases: [旧工况]` + 空结果列表），        |
+|        |          | 旧工况缺失的 `createdAt` / `modifiedAt` 补充迁移时刻；无工况的文件保持无仿真    |
 
 约定：
 
@@ -299,8 +360,12 @@
 | 材料引用                                                                           | 对象引用的材料在快照与内置材料库中都不存在时给出**警告**（不阻断打开） |
 | 网格载荷                                                                           | `mesh` 存在时 `sourceObjectId` / `sourceSignature` 非空，              |
 | `nodes` / `tets` / `surfaceTriangles` 为数字数组且计数一致，`quality` 字段齐全有限 |
-| 分析工况                                                                           | `simulation` 存在时 `meshObjectId` 非空、BC / 载荷数组合法，           |
-| 未知类型与空面组直接拒绝；引用缺失网格给出**警告**                                 |
+| 分析工况                                                                           | `simulation` 存在时 `cases` / `results` 为数组；每条工况字段齐全合法，  |
+| 未知类型与空面组直接拒绝；工况 ID 重复报错；引用缺失网格给出**警告**               |
+| 持久化结果                                                                         | `resultId` / `caseId` / `meshObjectId` 等追溯字段为非空字符串，         |
+| `displacement` / `displacementMagnitude` / `vonMises` 长度与节点数一致且全部有限； |
+| 极值条目在节点范围内；`units` 必须声明 mm / MPa / N；结果 ID 重复给出**警告**；    |
+| 结果引用缺失工况给出**警告**；**损坏结果只警告并隔离，不阻断工程打开**             |
 
 ## 7. 写入约定
 
@@ -328,15 +393,17 @@
 - 文件不存在、无读权限、是目录等情况返回明确的中文错误，而不是空文档。
 - 界面层不直接读写文件，全部经由 `src/modules/project/projectService.ts`。
 
-## 求解结果（阶段 11，会话级数据）
+## 求解结果（1.1.0 起，随工程持久化）
 
-`.em3d` 工程文件不保存求解结果。`SimulationResult`（位移、节点 von Mises、极值、
-求解器版本、求解时间）仅保存在会话内存 `useResultStore` 中：关闭应用或切换工程后
-需要重新求解。这样做的边界：
+1.1.0 起 `PersistedSimulationResult` 随工程保存（结构见 3.3）：
 
-- 避免为结果引入新的 schema 版本与迁移规则（阶段 12 规划结果持久化时一并处理）；
-- 网格对象被删除、重新生成或其源对象签名与 `meshSourceSignature` 不一致时，
-  结果标记为过期：界面显示警告、云图自动清除、CSV / 报告导出禁用。
+- 求解成功后结果与工况 ID、网格签名、工况输入签名绑定，追加到 `simulation.results`；
+- 保存工程时结果随 `.em3d` 一起原子写入；重新打开工程后结果面板与云图自动恢复
+  （仅 `valid` 结果显示云图）；
+- 结果过期（stale）或损坏（corrupt）时：云图自动清除、CSV / 报告导出被明确拒绝
+  并说明原因，但工程主体不受影响；
+- CSV 与 Markdown 报告是普通文本文件，不属于工程文件的一部分：
+  节点号与 CalculiX 一致使用 1 基编号，坐标与数值单位在表头明确标注（mm / MPa）。
 
-导出的 CSV 与 Markdown 报告是普通文本文件，不属于工程文件的一部分：
-节点号与 CalculiX 一致使用 1 基编号，坐标与数值单位在表头明确标注（mm / MPa）。
+1.0.x 时代「结果仅保存在会话内存」的边界说明已由本节取代；「结果离开工况无法判定
+有效性，因此删除工况时同时删除其结果」的策略见 3.3。

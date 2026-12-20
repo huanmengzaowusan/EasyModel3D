@@ -281,13 +281,13 @@ function validateLoad(value: unknown, label: string, errors: string[]): void {
   }
 }
 
-/** 校验分析工况（阶段 9，可选字段）。 */
+/** 校验分析工况（1.1.0：多工况容器中的一条）。 */
 function validateSimulationCase(value: unknown, label: string, errors: string[]): void {
   if (!isPlainObject(value)) {
     errors.push(`${label}：simulation 必须是对象`);
     return;
   }
-  for (const key of ['id', 'name', 'meshObjectId'] as const) {
+  for (const key of ['id', 'name', 'meshObjectId', 'createdAt', 'modifiedAt'] as const) {
     const item = value[key];
     if (typeof item !== 'string' || item.trim() === '') {
       errors.push(`${label}：simulation.${key} 必须是非空字符串`);
@@ -307,6 +307,181 @@ function validateSimulationCase(value: unknown, label: string, errors: string[])
   } else {
     loads.forEach((load, index) => validateLoad(load, `${label}.loads[${index}]`, errors));
   }
+}
+
+/** 要求字段是非空字符串。 */
+function requireNonEmptyString(
+  value: Record<string, unknown>,
+  key: string,
+  label: string,
+  errors: string[],
+): void {
+  const item = value[key];
+  if (typeof item !== 'string' || item.trim() === '') {
+    errors.push(`${label}：${key} 必须是非空字符串`);
+  }
+}
+
+/** 要求字段是有限数字数组且长度匹配。 */
+function requireFiniteNumberArray(
+  value: Record<string, unknown>,
+  key: string,
+  expectedLength: number,
+  label: string,
+  errors: string[],
+): void {
+  const item = value[key];
+  if (!Array.isArray(item) || item.length !== expectedLength) {
+    errors.push(`${label}：${key} 必须是长度为 ${expectedLength} 的数字数组`);
+    return;
+  }
+  if (item.some((entry) => typeof entry !== 'number' || !Number.isFinite(entry))) {
+    errors.push(`${label}：${key} 包含非有限数值（NaN / Infinity / 非数字）`);
+  }
+}
+
+/** 校验极值条目：{ nodeIndex, value }，可选。 */
+function requireExtreme(
+  value: Record<string, unknown>,
+  key: string,
+  nodeCount: number,
+  label: string,
+  errors: string[],
+): void {
+  const item = value[key];
+  if (item === undefined || item === null) {
+    return;
+  }
+  if (
+    !isPlainObject(item) ||
+    typeof item['nodeIndex'] !== 'number' ||
+    !Number.isInteger(item['nodeIndex']) ||
+    item['nodeIndex'] < 0 ||
+    item['nodeIndex'] >= nodeCount ||
+    typeof item['value'] !== 'number' ||
+    !Number.isFinite(item['value'])
+  ) {
+    errors.push(`${label}：${key} 必须是合法的 { nodeIndex, value } 极值（nodeIndex 在节点范围内）`);
+  }
+}
+
+/**
+ * 校验一条持久化结果。
+ *
+ * 损坏结果只产生警告（隔离原则）：损坏的结果不能阻断工程主体打开，
+ * 运行时 evaluateResultStatus 会将其标记为 corrupt 并禁止导出。
+ */
+function validatePersistedResult(value: unknown, label: string, warnings: string[]): void {
+  if (!isPlainObject(value)) {
+    warnings.push(`${label}：结果必须是对象，该结果已被隔离`);
+    return;
+  }
+  const before = warnings.length;
+  for (const key of ['resultId', 'caseId', 'meshObjectId', 'solvedAt', 'inputSignature', 'sourceObjectSignature'] as const) {
+    requireNonEmptyString(value, key, label, warnings);
+  }
+  if (value['solverVersion'] !== null && typeof value['solverVersion'] !== 'string') {
+    warnings.push(`${label}：solverVersion 必须是字符串或 null`);
+  }
+  const nodeCount = value['nodeCount'];
+  const tetCount = value['tetCount'];
+  if (
+    typeof nodeCount !== 'number' ||
+    !Number.isInteger(nodeCount) ||
+    nodeCount <= 0 ||
+    typeof tetCount !== 'number' ||
+    !Number.isInteger(tetCount) ||
+    tetCount < 0
+  ) {
+    warnings.push(`${label}：nodeCount / tetCount 必须是正整数`);
+  } else {
+    requireFiniteNumberArray(value, 'displacement', 3 * nodeCount, label, warnings);
+    requireFiniteNumberArray(value, 'displacementMagnitude', nodeCount, label, warnings);
+    const vonMises = value['vonMises'];
+    if (vonMises !== null && vonMises !== undefined) {
+      if (
+        !Array.isArray(vonMises) ||
+        vonMises.length !== nodeCount ||
+        (vonMises as unknown[]).some((entry) => typeof entry !== 'number' || !Number.isFinite(entry))
+      ) {
+        warnings.push(`${label}：vonMises 必须是长度为 ${nodeCount} 的有限数字数组或 null`);
+      }
+    }
+    requireExtreme(value, 'maxDisplacement', nodeCount, label, warnings);
+    requireExtreme(value, 'maxVonMises', nodeCount, label, warnings);
+    requireExtreme(value, 'minVonMises', nodeCount, label, warnings);
+  }
+  if (!Array.isArray(value['warnings']) || value['warnings'].some((item) => typeof item !== 'string')) {
+    warnings.push(`${label}：warnings 必须是字符串数组`);
+  }
+  const units = value['units'];
+  if (
+    !isPlainObject(units) ||
+    units['length'] !== 'mm' ||
+    units['stress'] !== 'MPa' ||
+    units['force'] !== 'N'
+  ) {
+    warnings.push(`${label}：units 必须声明 { length: 'mm', stress: 'MPa', force: 'N' }`);
+  }
+  if (warnings.length > before) {
+    warnings.push(`${label}：结果数据损坏，打开后将按「已损坏」处理并禁止导出`);
+  }
+}
+
+/** 校验 1.3 仿真容器（多工况 + 持久化结果）。 */
+function validateSimulationState(value: unknown, label: string, errors: string[], warnings: string[]): void {
+  if (!isPlainObject(value)) {
+    errors.push(`${label}：simulation 必须是对象`);
+    return;
+  }
+  const cases = value['cases'];
+  if (!Array.isArray(cases)) {
+    errors.push(`${label}：simulation.cases 必须是数组`);
+    return;
+  }
+  const results = value['results'];
+  if (!Array.isArray(results)) {
+    errors.push(`${label}：simulation.results 必须是数组`);
+    return;
+  }
+
+  // 工况：逐条合法 + ID 唯一。
+  const caseIds = new Set<string>();
+  cases.forEach((entry, index) => {
+    const caseLabel = `${label}.cases[${index}]`;
+    validateSimulationCase(entry, caseLabel, errors);
+    if (isPlainObject(entry) && typeof entry['id'] === 'string') {
+      if (caseIds.has(entry['id'])) {
+        errors.push(`${caseLabel}：工况 ID「${entry['id']}」重复`);
+      }
+      caseIds.add(entry['id']);
+    }
+  });
+
+  // 激活工况必须存在；失效只警告，运行时回退到第一个工况。
+  const activeCaseId = value['activeCaseId'];
+  if (activeCaseId !== undefined && activeCaseId !== null) {
+    if (typeof activeCaseId !== 'string' || !caseIds.has(activeCaseId)) {
+      warnings.push(`${label}：activeCaseId「${String(activeCaseId)}」不指向任何工况，将回退到第一个工况`);
+    }
+  }
+
+  // 结果：损坏隔离（警告），悬空引用警告。
+  const resultIds = new Set<string>();
+  results.forEach((entry, index) => {
+    const resultLabel = `${label}.results[${index}]`;
+    validatePersistedResult(entry, resultLabel, warnings);
+    if (isPlainObject(entry) && typeof entry['resultId'] === 'string') {
+      if (resultIds.has(entry['resultId'])) {
+        warnings.push(`${resultLabel}：结果 ID「${entry['resultId']}」重复，该结果不可作为历史条目`);
+      }
+      resultIds.add(entry['resultId']);
+      const caseId = entry['caseId'];
+      if (typeof caseId === 'string' && !caseIds.has(caseId)) {
+        warnings.push(`${resultLabel}：结果引用的工况「${caseId}」不存在，将按「已失效」处理`);
+      }
+    }
+  });
 }
 
 /** 判断是否为普通对象（排除 null 与数组）。 */
@@ -772,10 +947,11 @@ export function validateProjectFile(value: unknown): ValidationResult {
     }
   }
 
-  // 阶段 9：分析工况是可选的，但存在时必须逐条合法。
+  // 1.1.0：仿真容器（多工况 + 持久化结果）是可选的，但存在时必须合法；
+  // 损坏结果只警告并隔离，不阻断工程主体打开。
   const simulation = document['simulation'];
   if (simulation !== undefined && simulation !== null) {
-    validateSimulationCase(simulation, 'document.simulation', errors);
+    validateSimulationState(simulation, 'document.simulation', errors, warnings);
   }
 
   // 阶段 9：网格与工况的交叉引用检查（引用缺失只警告，与阶段 8 特征引用策略一致）。
@@ -800,12 +976,31 @@ export function validateProjectFile(value: unknown): ValidationResult {
         warnings.push(`${label}的网格来源对象「${mesh['sourceObjectId']}」不存在，网格已过期`);
       }
     }
-    if (isPlainObject(simulation)) {
-      const meshObjectId = simulation['meshObjectId'];
-      if (typeof meshObjectId === 'string' && !objectIds.has(meshObjectId)) {
-        warnings.push(
-          `分析工况引用的网格对象「${meshObjectId}」不存在，请重新生成网格或更新工况`,
-        );
+    // 1.1.0：多工况引用的网格对象与结果引用的网格对象。
+    if (isPlainObject(simulation) && Array.isArray(simulation['cases'])) {
+      for (const entry of simulation['cases'] as unknown[]) {
+        if (!isPlainObject(entry)) {
+          continue;
+        }
+        const meshObjectId = entry['meshObjectId'];
+        if (typeof meshObjectId === 'string' && !objectIds.has(meshObjectId)) {
+          warnings.push(
+            `分析工况「${String(entry['name'] ?? entry['id'])}」引用的网格对象「${meshObjectId}」不存在，请重新生成网格或更新工况`,
+          );
+        }
+      }
+      if (Array.isArray(simulation['results'])) {
+        for (const entry of simulation['results'] as unknown[]) {
+          if (!isPlainObject(entry)) {
+            continue;
+          }
+          const meshObjectId = entry['meshObjectId'];
+          if (typeof meshObjectId === 'string' && !objectIds.has(meshObjectId)) {
+            warnings.push(
+              `求解结果「${String(entry['resultId'])}」引用的网格对象「${meshObjectId}」不存在，将按「已失效」处理`,
+            );
+          }
+        }
       }
     }
   }

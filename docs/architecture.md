@@ -337,7 +337,7 @@ core/simulation/frdParser（解析位移与应力，不生成模拟数据）
   详细决策见 [ADR-0011](decisions/ADR-0011-Gmsh网格生成集成.md) 与
   [ADR-0012](decisions/ADR-0012-CalculiX求解器集成.md)。
 
-### 后处理链路（阶段 11）
+### 后处理链路（阶段 11，1.1.0 扩展持久化与多工况）
 
 ```text
 真实 CalculiX job.frd
@@ -346,9 +346,12 @@ core/simulation/frdParser（阶段 10 解析）
         ↓
 core/simulation/resultModel（1 基编号 → 0 基索引；单元应力 → 节点平均；极值）
         ↓
-stores/resultStore（会话级结果状态：result / field / deformationScale / overlayVisible）
+resultService.solveAndStore：createPersistedResult（绑定 caseId / 网格签名 /
+        输入签名 / 源对象签名）→ 追加到 document.simulation.results（随工程持久化）
         ↓
-modules/simulation/resultService.syncResultOverlay
+stores/resultStore（显示状态：result / field / deformationScale / overlayVisible）
+        ↓
+modules/simulation/resultService.syncResultOverlay（过期结果不显示云图）
         ↓
 engines/geometry/resultDisplayGeometry（变形 + 顶点色，原始网格不变）
         ↓
@@ -357,13 +360,18 @@ ModelLayer.setResultOverlay（云图覆盖层；线框仍显示未变形网格�
 
 - 图例与数值范围来自真实结果数据（`core/postprocess/colormap.ts`，jet 色带），
   在三维视口右侧显示；场量、变形比例在 `ResultsDialog` 中控制。
-- 结果不写入 `.em3d`：网格被删除或源对象签名变化时结果标记为过期，
-  云图自动清除，导出被禁用。
+- 1.1.0 起：结果随 `.em3d` 持久化（ADR-0014）；打开工程后
+  `restoreResultsFromDocument` 恢复激活工况的最近结果。有效性统一由
+  `evaluateResultStatus` 按签名判定（valid / stale / corrupt / missing）：
+  网格重新生成、源几何修改、约束/载荷/求解设置变化都会使结果过期，
+  过期结果云图自动清除、导出明确拒绝；损坏结果隔离，不阻断工程打开。
+- 同一工况保留多次求解记录（`simulation.results` 历史列表），结果面板支持
+  查看历史、删除与两条结果的极值对比（网格不同时提示不能等价比较）。
 - 导出（位移/应力 CSV、Markdown 分析报告）经 `sim:export-result` 受控 IPC，
   由主进程保存对话框 + 原子写入完成，渲染进程不直接访问文件系统。
-- 详细决策见 [ADR-0013](decisions/ADR-0013-后处理与结果数据模型.md)。
+- 详细决策见 [ADR-0013](decisions/ADR-0013-后处理与结果数据模型.md) 与
+  [ADR-0014](decisions/ADR-0014-结果持久化存储策略.md)。
 
 ## 16. 后续阶段规划
 
-- 阶段 12：工程格式随求解结果扩展（结果持久化、多工况），届时新增 manifest 段与
-  迁移规则；打包发布与安装器验证。
+- 1.1.x：根据测试与用户反馈修复 1.1.0 问题；为求解取消补界面入口。

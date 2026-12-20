@@ -8,7 +8,7 @@
 
 import { useMemo, useState } from 'react';
 import {
-  isResultStale,
+  comparePersistedResults,
   RESULT_FIELD_LABELS,
   RESULT_FIELD_UNITS,
   resultFieldValues,
@@ -17,11 +17,15 @@ import {
 } from '../../core/simulation/resultModel';
 import { MAX_DEFORMATION_SCALE, useResultStore } from '../../stores/resultStore';
 import { useDocumentStore } from '../../stores/documentStore';
-import { isMeshObject } from '../../core/types/document';
 import {
+  compareHistory,
+  deleteResult,
   exportAnalysisReport,
   exportDisplacementCsv,
   exportStressCsv,
+  getResultStatus,
+  listHistory,
+  viewResult,
   type ExportOutcome,
 } from '../../modules/simulation/resultService';
 import { Modal } from '../common/Modal';
@@ -80,19 +84,14 @@ export function ResultsDialog({ onClose }: ResultsDialogProps) {
   const [errors, setErrors] = useState<string[]>([]);
   const [statusText, setStatusText] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [compareLeft, setCompareLeft] = useState('');
+  const [compareRight, setCompareRight] = useState('');
+  const [comparison, setComparison] = useState<ReturnType<typeof compareHistory> | null>(null);
 
-  const meshObject = useMemo(() => {
-    if (!result) {
-      return null;
-    }
-    const object = document.objects.find((item) => item.id === result.meshObjectId);
-    return object && isMeshObject(object) ? object : null;
-  }, [document.objects, result]);
-
-  const staleness = useMemo(
-    () => (result ? isResultStale(result, meshObject?.mesh ?? null) : null),
-    [result, meshObject],
-  );
+  // 1.1.0：有效性统一由签名判定（valid / stale / corrupt / missing）。
+  // 服务函数读取 store 最新工程状态；document 变化时本组件已重渲染，直接每次渲染计算。
+  const status = result ? getResultStatus(result) : null;
+  const history = listHistory();
 
   const fieldRange = useMemo(() => {
     if (!result) {
@@ -101,6 +100,40 @@ export function ResultsDialog({ onClose }: ResultsDialogProps) {
     const values = resultFieldValues(result, field);
     return values ? valuesRange(values) : null;
   }, [result, field]);
+
+  const runCompare = () => {
+    setComparison(null);
+    if (!compareLeft || !compareRight) {
+      setErrors(['请先选择要对比的两条结果']);
+      return;
+    }
+    const outcome = compareHistory(compareLeft, compareRight);
+    if (!outcome.ok) {
+      setErrors(outcome.errors);
+      return;
+    }
+    setErrors([]);
+    setComparison(outcome);
+  };
+
+  const handleViewHistory = (resultId: string) => {
+    const outcome = viewResult(resultId);
+    if (outcome.errors.length > 0) {
+      setErrors(outcome.errors);
+    } else {
+      setErrors([]);
+    }
+  };
+
+  const handleDeleteHistory = (resultId: string) => {
+    const outcome = deleteResult(resultId);
+    if (!outcome.ok) {
+      setErrors(outcome.errors);
+    } else {
+      setErrors([]);
+      setStatusText(outcome.message ?? null);
+    }
+  };
 
   if (!result) {
     return (
@@ -208,9 +241,10 @@ export function ResultsDialog({ onClose }: ResultsDialogProps) {
         ) : null}
       </section>
 
-      {staleness?.stale ? (
+      {status && status.status !== 'valid' ? (
         <p className="em-results__stale" data-testid="results-stale">
-          {staleness.reason}；云图与导出仅供参考，建议重新求解。
+          结果状态：{status.status === 'stale' ? '已过期' : status.status === 'corrupt' ? '已损坏' : '引用缺失'}
+          ——{status.reason}；云图与导出仅供参考或不可用，建议重新求解。
         </p>
       ) : null}
 
@@ -270,13 +304,100 @@ export function ResultsDialog({ onClose }: ResultsDialogProps) {
         </p>
       </section>
 
+      <section className="em-results__section" data-testid="results-history">
+        <h3>求解历史（当前工况）</h3>
+        {history.length === 0 ? (
+          <p className="em-results__hint">当前工况还没有历史求解记录。</p>
+        ) : (
+          <ul className="em-results__history">
+            {history.map((entry) => {
+              const entryStatus = getResultStatus(entry);
+              const isActive = result?.resultId === entry.resultId;
+              return (
+                <li key={entry.resultId} className={isActive ? 'em-results__history-item em-results__history-item--active' : 'em-results__history-item'}>
+                  <span>
+                    {formatIso(entry.solvedAt)} · CalculiX {entry.solverVersion ?? '?'} ·{' '}
+                    {entry.nodeCount} 节点 / {entry.tetCount} 单元 · 最大位移{' '}
+                    {displayNumber(entry.maxDisplacement.value)} mm
+                    {entryStatus.status !== 'valid' ? `（${entryStatus.reason ?? '已过期'}）` : ''}
+                    {isActive ? ' · 当前显示' : ''}
+                  </span>
+                  <span className="em-results__history-actions">
+                    <button
+                      type="button"
+                      className="em-button"
+                      onClick={() => handleViewHistory(entry.resultId)}
+                      data-testid={`results-history-view-${entry.resultId}`}
+                    >
+                      查看
+                    </button>
+                    <button
+                      type="button"
+                      className="em-button"
+                      onClick={() => handleDeleteHistory(entry.resultId)}
+                      data-testid={`results-history-delete-${entry.resultId}`}
+                    >
+                      删除
+                    </button>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        <div className="em-results__row">
+          <label>
+            对比 A
+            <select
+              value={compareLeft}
+              onChange={(event) => setCompareLeft(event.target.value)}
+              data-testid="results-compare-left"
+            >
+              <option value="">请选择…</option>
+              {history.map((entry) => (
+                <option key={entry.resultId} value={entry.resultId}>
+                  {formatIso(entry.solvedAt)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            对比 B
+            <select
+              value={compareRight}
+              onChange={(event) => setCompareRight(event.target.value)}
+              data-testid="results-compare-right"
+            >
+              <option value="">请选择…</option>
+              {history.map((entry) => (
+                <option key={entry.resultId} value={entry.resultId}>
+                  {formatIso(entry.solvedAt)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            type="button"
+            className="em-button"
+            onClick={runCompare}
+            disabled={history.length < 2}
+            data-testid="results-compare-run"
+          >
+            对比两次结果
+          </button>
+        </div>
+        {comparison?.ok && comparison.comparison ? (
+          <ComparisonTable comparison={comparison.comparison} />
+        ) : null}
+      </section>
+
       <section className="em-results__section" data-testid="results-export">
         <h3>导出</h3>
         <div className="em-results__row">
           <button
             type="button"
             className="em-button"
-            disabled={busy || staleness?.stale === true}
+            disabled={busy || status?.status !== 'valid'}
             onClick={() => void runExport('displacement')}
             data-testid="results-export-displacement"
           >
@@ -285,7 +406,7 @@ export function ResultsDialog({ onClose }: ResultsDialogProps) {
           <button
             type="button"
             className="em-button"
-            disabled={busy || !result.vonMises || staleness?.stale === true}
+            disabled={busy || !result.vonMises || status?.status !== 'valid'}
             onClick={() => void runExport('stress')}
             data-testid="results-export-stress"
           >
@@ -294,7 +415,7 @@ export function ResultsDialog({ onClose }: ResultsDialogProps) {
           <button
             type="button"
             className="em-button"
-            disabled={busy || !document.simulation || staleness?.stale === true}
+            disabled={busy || !document.simulation || status?.status !== 'valid'}
             onClick={() => void runExport('report')}
             data-testid="results-export-report"
           >
@@ -323,5 +444,72 @@ export function ResultsDialog({ onClose }: ResultsDialogProps) {
         </details>
       ) : null}
     </Modal>
+  );
+}
+
+/** 两次结果对比表；网格不同时明确提示不能等价比较。 */
+function ComparisonTable({ comparison }: { comparison: ReturnType<typeof comparePersistedResults> }) {
+  const { left, right } = comparison;
+  const rows: Array<{ label: string; left: string; right: string; delta: string }> = [
+    {
+      label: '最大合位移（mm）',
+      left: displayNumber(left.maxDisplacement),
+      right: displayNumber(right.maxDisplacement),
+      delta:
+        comparison.maxDisplacementDelta === null
+          ? '—'
+          : displayNumber(comparison.maxDisplacementDelta),
+    },
+    {
+      label: '最大 von Mises（MPa）',
+      left: left.maxVonMises === null ? '无应力结果' : displayNumber(left.maxVonMises),
+      right: right.maxVonMises === null ? '无应力结果' : displayNumber(right.maxVonMises),
+      delta:
+        comparison.maxVonMisesDelta === null ? '—' : displayNumber(comparison.maxVonMisesDelta),
+    },
+    {
+      label: '节点数',
+      left: String(left.nodeCount),
+      right: String(right.nodeCount),
+      delta: String(right.nodeCount - left.nodeCount),
+    },
+    {
+      label: '四面体单元数',
+      left: String(left.tetCount),
+      right: String(right.tetCount),
+      delta: String(right.tetCount - left.tetCount),
+    },
+  ];
+  return (
+    <div data-testid="results-comparison">
+      <table className="em-results__table">
+        <thead>
+          <tr>
+            <th>指标</th>
+            <th>A（{formatIso(left.solvedAt)}）</th>
+            <th>B（{formatIso(right.solvedAt)}）</th>
+            <th>差值（B − A）</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.label}>
+              <td>{row.label}</td>
+              <td>{row.left}</td>
+              <td>{row.right}</td>
+              <td>{row.delta}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {!comparison.sameGrid ? (
+        <p className="em-results__stale">
+          注意：两次结果的网格不同（节点/单元规模或网格签名不一致），数值不能直接等价比较。
+        </p>
+      ) : null}
+      {!comparison.sameCase ? (
+        <p className="em-results__stale">注意：两次结果来自不同工况，载荷与约束条件不同。</p>
+      ) : null}
+    </div>
   );
 }

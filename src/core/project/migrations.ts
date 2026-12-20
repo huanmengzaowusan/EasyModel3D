@@ -15,6 +15,7 @@ import {
   PROJECT_FILE_SCHEMA_VERSION,
   PROJECT_FILE_SCHEMA_VERSION_1_0,
   PROJECT_FILE_SCHEMA_VERSION_1_1,
+  PROJECT_FILE_SCHEMA_VERSION_1_2,
 } from './schema';
 import type { Em3dFile } from './schema';
 
@@ -103,10 +104,55 @@ const MIGRATIONS: Record<string, MigrationRule> = {
         application: 'EasyModel 3D',
         createdAt: typeof manifest['createdAt'] === 'string' ? manifest['createdAt'] : now,
         modifiedAt: now,
+        schemaVersion: PROJECT_FILE_SCHEMA_VERSION_1_2,
+      },
+      document: {
+        ...document,
+        schemaVersion: PROJECT_FILE_SCHEMA_VERSION_1_2,
+      },
+    };
+  },
+
+  /**
+   * v1.2：阶段 9 至 1.0.1 的工程文件，simulation 是单个工况对象。
+   * 1.1.0 把仿真升级为多工况容器（cases + results + activeCaseId）。
+   *
+   * - 旧文件没有 simulation → 保持缺失（打开后表现为尚未创建分析）；
+   * - 旧的单工况 → 包装为 `cases: [工况]` 并设为激活工况，结果列表为空；
+   * - 旧工况缺少 createdAt / modifiedAt（1.2 不要求）→ 补充迁移时刻。
+   */
+  [PROJECT_FILE_SCHEMA_VERSION_1_2]: (value) => {
+    const now = new Date().toISOString();
+    const manifest = isPlainObject(value['manifest']) ? value['manifest'] : {};
+    const document = isPlainObject(value['document']) ? value['document'] : {};
+    const legacy = document['simulation'];
+    let simulation: Record<string, unknown> | undefined;
+    if (isPlainObject(legacy) && typeof legacy['id'] === 'string') {
+      simulation = {
+        activeCaseId: legacy['id'],
+        cases: [
+          {
+            ...legacy,
+            createdAt: typeof legacy['createdAt'] === 'string' ? legacy['createdAt'] : now,
+            modifiedAt: typeof legacy['modifiedAt'] === 'string' ? legacy['modifiedAt'] : now,
+          },
+        ],
+        results: [],
+      };
+    }
+    return {
+      ...value,
+      manifest: {
+        ...manifest,
+        format: 'em3d',
+        application: 'EasyModel 3D',
+        createdAt: typeof manifest['createdAt'] === 'string' ? manifest['createdAt'] : now,
+        modifiedAt: now,
         schemaVersion: PROJECT_FILE_SCHEMA_VERSION,
       },
       document: {
         ...document,
+        ...(simulation ? { simulation } : { simulation: undefined }),
         schemaVersion: PROJECT_FILE_SCHEMA_VERSION,
       },
     };

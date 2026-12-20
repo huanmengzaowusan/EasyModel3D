@@ -21,7 +21,7 @@ import { getDesktopBridge } from '../core/ipc/bridge';
 import { modelingService } from '../modules/modeling/modelingService';
 import { projectService } from '../modules/project/projectService';
 import {
-  resetResults,
+  restoreResultsFromDocument,
   solveAndStore,
   syncResultOverlay,
 } from '../modules/simulation/resultService';
@@ -121,7 +121,7 @@ export function App() {
       return;
     }
     reportProjectResult(projectService.newProject());
-    resetResults();
+    restoreResultsFromDocument();
     viewportController.resetView();
   }, [reportProjectResult, setStatusMessage]);
 
@@ -138,7 +138,7 @@ export function App() {
         : await projectService.open();
       reportProjectResult(result);
       if (result.ok) {
-        resetResults();
+        restoreResultsFromDocument();
         viewportController.fitModel();
       }
     },

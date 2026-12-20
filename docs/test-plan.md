@@ -399,3 +399,31 @@ MSH 2.2，再执行 `npm run test:gmsh`，并设置 `EM3D_GMSH_MSH=<output.msh �
 `npm run test:solver`（`EM3D_CCX_PATH=<ccx.exe 完整路径>`）确认求解链路后，
 启动应用执行「分析 → 前处理 → 生成网格 → 定义约束与载荷 → 分析 → 求解」，
 检查视口云图、图例数值范围、变形显示与 CSV / 报告导出内容一致。
+
+## 1.1.0 阶段 B：多工况与结果持久化测试
+
+| 文件                                        | 用例 | 覆盖内容                                                                                     | 结果 |
+| ------------------------------------------- | ---- | -------------------------------------------------------------------------------------------- | ---- |
+| `tests/unit/caseCollection.test.ts`         | 13   | 工况创建/重命名/复制（新 ID、副本命名、条目隔离）、输入签名对内容敏感对名称顺序不敏感、容器 upsert/激活回退/删除工况连带结果/历史排序/单条删除 | 通过 |
+| `tests/unit/simulationStateMigration.test.ts` | 4  | 1.2 → 1.3：单工况包装为 cases[0] 并激活、时间戳补齐、无工况文件保持无仿真、迁移后可完整打开、1.3 往返一致 | 通过 |
+| `tests/unit/projectValidatorSimulation.test.ts` | 8 | 1.3 容器校验：合法通过、缺 cases/results 报错、缺时间戳报错、工况 ID 重复报错、激活悬空警告、损坏结果隔离警告、NaN 隔离、结果悬空引用警告 | 通过 |
+| `tests/unit/persistedResult.test.ts`        | 19   | createPersistedResult 追溯字段与单位、有效性判定全分支（valid/stale×4/corrupt×2/missing×2）、历史对比（同网格差值、不同网格 sameGrid=false、跨工况 sameCase=false）、摘要 | 通过 |
+| `tests/unit/caseServiceMulti.test.ts`       | 9    | 多工况服务：创建命名去重、切换、复制隔离、重命名、按 ID 更新与同名冲突、删除工况连带结果、删除网格清除工况与结果、工况间编辑隔离 | 通过 |
+| `tests/unit/resultServicePersistence.test.ts` | 9  | 结果持久化往返（保存 → loadProjectFile → 有效）、打开工程恢复结果面板、源几何修改过期且导出拒绝、载荷变化过期、显隐/改名不影响有效性、历史查看/对比/删除、resetResults | 通过 |
+| `tests/components/CaseManager.test.tsx`     | 4    | 工况列表 UI：保存后出现在列表、新建工况、复制与删除、切换后激活工况一致                      | 通过 |
+| 既有测试同步更新                            | —    | projectMigrations / projectLoad 迁移链追加 1.2 → 1.3；projectValidator 单工况夹具包装为容器；Analysis / ResultsDialog / documentStore / inpWriter / report / simulationValidator / solverReal 适配 SimulationCase 时间戳与 SimulationState 容器（断言强度不降低） | 通过 |
+
+阶段 B 全量结果：`npm run verify` 通过（lint / typecheck / 595 用例，其中 4 个真实
+求解器集成用例在无 Gmsh/CalculiX 环境明确跳过）。
+
+### 1.1.0 人工验收步骤（需真实求解器环境）
+
+1. 装有 Gmsh 与 CalculiX 的机器启动应用，打开示例工程并生成网格；
+2. 定义约束与载荷后保存 → 工况列表出现「静力学工况 1」；点击「新建工况」创建第二个
+   工况，分别求解，确认两次结果都保留在「求解历史」中且互不影响；
+3. 保存工程 → 关闭应用 → 重新打开：结果面板与云图自动恢复；
+4. 修改任一工况的载荷并保存 → 该工况历史结果显示「已过期」，云图清除，导出按钮禁用；
+   重新求解后生成新结果，旧结果仍可在历史中查看；
+5. 选择历史中两条结果对比：核对最大位移、最大应力差值与网格规模提示；
+6. 删除工况：确认状态栏提示删除的结果条数，结果面板同步清空；
+7. 用 1.0.1 版本创建的旧工程（单工况）打开：确认工况自动出现在列表中且可正常求解。

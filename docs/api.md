@@ -825,8 +825,26 @@ checkGmsh(explicitPath?): Promise<GmshStatus>;
 generateMeshForObject(objectId, elementSize, options?): Promise<GenerateMeshResult>;
 buildMeshDataFromMsh(input): { ok: true; value: MeshData; warnings: string[] } | { ok: false; errors: string[] };
 listMeshSourceObjects(document): ModelObject[];
-ensureCaseForMesh(meshObjectId): SimulationCase;
-saveSimulationCase(case): SaveCaseResult;            // 拒绝未知类型、空面组与非法数值
+
+// 阶段 9 纯函数（src/core/simulation/caseEditor.ts）
+createSimulationCase(meshObjectId, name?): SimulationCase;
+addFixedSupport(case, tags) / addForceLoad(case, tags, components) / addPressureLoad(case, tags, value);
+removeCaseItem(case, itemId): SimulationCase;
+computeCaseInputSignature(case): string;             // 工况输入签名（约束/载荷/求解设置内容）
+duplicateSimulationCase(source): SimulationCase;     // 复制：新 ID、新条目 ID、名称加「副本」
+renameSimulationCase(case, name): SimulationCase | null;
+
+// 1.1.0 多工况服务（src/modules/simulation/caseService.ts）
+listCases(): SimulationCase[];
+getActiveCase(): SimulationCase | null;              // activeCaseId 失效时回退第一个工况
+getCaseById(caseId): SimulationCase | null;
+createCaseForMesh(meshObjectId, baseName?): CaseOperationResult & { createdCase? };
+renameCase(caseId, name): CaseOperationResult;
+duplicateCase(caseId): CaseOperationResult & { createdCase? };
+deleteCase(caseId): CaseOperationResult;             // 该工况的全部结果一并删除（固定策略）
+setActiveCase(caseId): CaseOperationResult;
+ensureCaseForMesh(meshObjectId): SimulationCase;     // 已有工况时同时激活
+saveSimulationCase(case): SaveCaseResult;            // 按 ID 新建或更新并激活；拒绝未知类型、空面组与非法数值
 validateCurrentCase(document?): SimulationValidationResult;
 clearSimulationCase(): void;
 
@@ -837,8 +855,8 @@ cantileverTheory(input): CantileverTheoryResult | null; // 悬臂梁解析解基
 relativeError(numerical, reference): number;
 
 // 应用服务：界面唯一求解入口
-validateCase(document): SimulationValidationResult;
-solveCase(document): Promise<SolveCaseResult>;        // 真实 ccx，不模拟结果
+validateCase(document, caseId?): SimulationValidationResult;
+solveCase(document, caseId?): Promise<SolveCaseResult>; // 真实 ccx，不模拟结果；缺省求解激活工况
 solveCurrentCase(): Promise<SolveCaseResult>;
 checkSolver(): Promise<Em3dCalculixCheckResult>;
 cancelSolve(jobId): Promise<boolean>;
@@ -851,8 +869,9 @@ cancelSolve(jobId): Promise<boolean>;
 `analysis.solve`（阶段 10 完成核心链路，阶段 11 接入界面）已实现：真实调用 CalculiX，
 成功后自动打开结果面板；未实现的功能仍由命令注册表 `planned` 状态统一禁用。
 
-`documentStore.setSimulation(simulation)` 写入工程级分析工况，删除网格或其源对象时
-自动清除工况引用，避免打开工程后出现悬空引用。界面不得直接拼装求解器输入。
+`documentStore.setSimulation(state)` 写入工程级仿真状态（1.1.0 起为多工况容器
+`{ activeCaseId, cases[], results[] }`），删除网格或其源对象时自动清除引用它们的
+工况与结果，避免打开工程后出现悬空引用。界面不得直接拼装求解器输入。
 
 ## 25. 分析结果与后处理（阶段 11）
 
@@ -899,13 +918,19 @@ buildStressCsv(mesh, result): string | null; // 无应力结果时返回 null
 buildAnalysisReport(input): string;          // Markdown：求解器/网格/材料/BC/极值/警告
 ```
 
-### 应用服务：`src/modules/simulation/resultService.ts`
+### 应用服务：`src/modules/simulation/resultService.ts`（1.1.0 更新）
 
 ```ts
-solveAndStore(): Promise<SolveOutcome>;   // 求解 → 结果建模 → 状态 → 云图
+solveAndStore(): Promise<SolveOutcome>;   // 求解激活工况 → 结果建模 → 持久化 → 云图
+getResultStatus(result): ResultStatusEvaluation;   // valid / stale / corrupt / missing
+listHistory(caseId?): PersistedSimulationResult[]; // 历史结果（从新到旧）
+viewResult(resultId): { ok, errors };              // 查看历史结果（过期不显示云图）
+deleteResult(resultId): { ok, errors, message? };  // 删除一条历史结果
+compareHistory(leftId, rightId): { ok, errors, comparison? }; // 极值与网格规模对比
+restoreResultsFromDocument(): void;        // 打开工程后恢复结果面板与云图
 syncResultOverlay(): void;                // 结果/场量/比例/网格变化时重建云图
 clearResultOverlay(): void; resetResults(): void;
-exportDisplacementCsv(): Promise<ExportOutcome>;
+exportDisplacementCsv(): Promise<ExportOutcome>;   // 过期 / 损坏结果明确拒绝导出
 exportStressCsv(): Promise<ExportOutcome>;
 exportAnalysisReport(): Promise<ExportOutcome>;
 ```

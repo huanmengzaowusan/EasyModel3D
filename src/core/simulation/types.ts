@@ -11,6 +11,7 @@
  */
 
 import type { Vec3 } from '../types/document';
+import type { PersistedSimulationResult } from './resultModel';
 
 /** 网格生成设置。 */
 export interface MeshSettings {
@@ -119,14 +120,48 @@ export const BOUNDARY_CONDITION_KINDS = ['fixed-support'] as const;
 /** 支持的载荷类型白名单。 */
 export const LOAD_KINDS = ['force', 'pressure'] as const;
 
-/** 分析工况（阶段 9 为工程级单工况）。 */
+/** 求解器选项（1.1.0，随工况保存）。 */
+export interface SolverSettings {
+  /** 求解超时（毫秒）；缺省时使用主进程默认值。 */
+  timeoutMs?: number;
+}
+
+/**
+ * 分析工况（1.1.0 起为多工况之一）。
+ *
+ * 1.0/1.2 工程中的单工况由 core/project/migrations.ts 迁移为 cases[0]；
+ * 老数据没有 createdAt / modifiedAt，迁移时补齐当前时间。
+ */
 export interface SimulationCase {
   id: string;
   name: string;
+  /** 工况描述（可选）。 */
+  description?: string;
   /** 使用的网格对象 ID。 */
   meshObjectId: string;
   boundaryConditions: BoundaryCondition[];
   loads: Load[];
+  /** 求解器选项。 */
+  solverSettings?: SolverSettings;
+  /** 创建时间（ISO 8601）。 */
+  createdAt: string;
+  /** 最近修改时间（ISO 8601）。 */
+  modifiedAt: string;
+}
+
+/**
+ * 工程级仿真状态（1.1.0）：多工况 + 持久化结果。
+ *
+ * - 结果必须与具体工况（caseId）和网格（meshObjectId + 签名）绑定；
+ * - 有效期判断使用签名而不是时间戳，见 resultModel.evaluateResultStatus；
+ * - 删除工况时同时删除其结果（见 caseEditor.removeCaseFromState），
+ *   该策略是固定行为并写入 docs/data-format.md。
+ */
+export interface SimulationState {
+  /** 当前激活工况 ID；指向不存在的工况时运行时回退到第一个工况。 */
+  activeCaseId?: string;
+  cases: SimulationCase[];
+  results: PersistedSimulationResult[];
 }
 
 /** 创建默认网格设置。 */

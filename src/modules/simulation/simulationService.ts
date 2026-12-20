@@ -17,6 +17,10 @@ import {
 import { buildSolverInput } from '../../core/simulation/inpWriter';
 import { parseFrd } from '../../core/simulation/frdParser';
 import {
+  createEmptySimulationState,
+  resolveActiveCase,
+} from '../../core/simulation/caseEditor';
+import {
   validateSimulation,
   type SimulationValidationResult,
 } from '../../core/simulation/validator';
@@ -37,11 +41,25 @@ export interface SolveCaseResult {
   result?: ParsedSolverResult;
   log?: string;
   solverVersion?: string;
+  /** 本次求解针对的工况 ID（成功时存在）。 */
+  caseId?: string;
+}
+
+/** 从文档解析指定工况（缺省为激活工况）。 */
+export function resolveCaseForSolve(
+  document: ProjectDocument,
+  caseId?: string,
+): { simulation: ReturnType<typeof resolveActiveCase> } {
+  const simState = document.simulation ?? createEmptySimulationState();
+  return { simulation: caseId ? (simState.cases.find((item) => item.id === caseId) ?? null) : resolveActiveCase(simState) };
 }
 
 /** 从文档与材料解析就绪性（供界面显示，也可由求解流程复用）。 */
-export function validateCase(document: ProjectDocument): SimulationValidationResult {
-  const simulation = document.simulation ?? null;
+export function validateCase(
+  document: ProjectDocument,
+  caseId?: string,
+): SimulationValidationResult {
+  const simulation = resolveCaseForSolve(document, caseId).simulation;
   const meshObject = simulation
     ? (document.objects.find((object) => object.id === simulation.meshObjectId) ?? null)
     : null;
@@ -89,9 +107,9 @@ function toSolverMaterial(materialId: string): SolverMaterial | null {
   };
 }
 
-/** 对指定文档执行一次真实静力学求解，不修改工程数据。 */
-export async function solveCase(document: ProjectDocument): Promise<SolveCaseResult> {
-  const simulation = document.simulation;
+/** 对指定文档执行一次真实静力学求解；caseId 缺省时求解激活工况。 */
+export async function solveCase(document: ProjectDocument, caseId?: string): Promise<SolveCaseResult> {
+  const simulation = resolveCaseForSolve(document, caseId).simulation;
   if (!simulation) {
     return { ok: false, errorCode: 'VALIDATION_ERROR', errors: ['尚未创建分析工况'], warnings: [] };
   }
@@ -116,7 +134,7 @@ export async function solveCase(document: ProjectDocument): Promise<SolveCaseRes
     };
   }
 
-  const validation = validateCase(document);
+  const validation = validateCase(document, simulation.id);
   if (!validation.ready) {
     return {
       ok: false,
@@ -221,6 +239,7 @@ export async function solveCase(document: ProjectDocument): Promise<SolveCaseRes
     result: parsed.value,
     log: response.log,
     solverVersion: response.solverVersion,
+    caseId: simulation.id,
   };
 }
 

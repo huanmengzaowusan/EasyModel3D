@@ -24,8 +24,16 @@ import {
   type GmshStatus,
 } from '../../modules/simulation/meshService';
 import {
+  createCaseForMesh,
+  deleteCase,
+  duplicateCase,
   ensureCaseForMesh,
+  getActiveCase,
+  getCaseById,
+  listCases,
+  renameCase,
   saveSimulationCase,
+  setActiveCase,
   validateCurrentCase,
 } from '../../modules/simulation/caseService';
 import { useDocumentStore } from '../../stores/documentStore';
@@ -67,7 +75,9 @@ export function AnalysisDialog({ onClose }: AnalysisDialogProps) {
   const [errors, setErrors] = useState<string[]>([]);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [log, setLog] = useState<string | null>(null);
-  const [draft, setDraft] = useState<SimulationCase | null>(document.simulation ?? null);
+  const [draft, setDraft] = useState<SimulationCase | null>(getActiveCase());
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameText, setRenameText] = useState('');
   const [selectedFaces, setSelectedFaces] = useState<number[]>([]);
   const [forceText, setForceText] = useState('0, 0, -1000');
   const [pressureText, setPressureText] = useState('1');
@@ -76,9 +86,9 @@ export function AnalysisDialog({ onClose }: AnalysisDialogProps) {
     void checkGmsh().then(setGmsh);
   }, []);
 
-  // 工况被外部改动（打开工程、其它面板）时同步草稿。
+  // 工况被外部改动（打开工程、切换工况、其它面板）时同步草稿到激活工况。
   useEffect(() => {
-    setDraft(document.simulation ?? null);
+    setDraft(getActiveCase());
   }, [document.simulation]);
 
   const meshObject = useMemo(() => {
@@ -90,14 +100,57 @@ export function AnalysisDialog({ onClose }: AnalysisDialogProps) {
   }, [document.objects, draft]);
 
   const surfaceGroups = meshObject?.mesh.surfaceGroups ?? [];
+
+  // 就绪性校验针对正在编辑的草稿（未保存的新工况也能看到问题清单）。
+  const validationDocument = useMemo(() => {
+    if (!draft) {
+      return document;
+    }
+    const simState = document.simulation ?? { cases: [], results: [] };
+    const cases = simState.cases.some((item) => item.id === draft.id)
+      ? simState.cases.map((item) => (item.id === draft.id ? draft : item))
+      : [...simState.cases, draft];
+    return { ...document, simulation: { ...simState, activeCaseId: draft.id, cases } };
+  }, [document, draft]);
+
   const validation = useMemo(
-    () => validateCurrentCase({ ...document, simulation: draft ?? undefined }),
-    [document, draft],
+    () => validateCurrentCase(validationDocument),
+    [validationDocument],
   );
 
-  const report = (result: { errors: string[]; warnings: string[] }) => {
+  // 工况列表来自应用服务（内部读取 store）；document 变化时本组件已重渲染，直接计算。
+  const cases = listCases();
+  const caseStatuses = useMemo(() => {
+    const statuses = new Map<string, string>();
+    for (const item of cases) {
+      const patched = {
+        ...validationDocument,
+        simulation: {
+          ...(validationDocument.simulation ?? { cases: [], results: [] }),
+          activeCaseId: item.id,
+          cases: [item],
+        },
+      };
+      const result = validateCurrentCase(patched);
+      if (!result.created) {
+        statuses.set(item.id, '未检查');
+      } else if (result.ready) {
+        statuses.set(item.id, '就绪');
+      } else {
+        statuses.set(item.id, `未就绪（${result.errors.length} 个问题）`);
+      }
+    }
+    return statuses;
+  }, [cases, validationDocument]);
+
+  const meshNameOf = (meshObjectId: string) => {
+    const object = document.objects.find((item) => item.id === meshObjectId);
+    return object ? object.name : '（网格已删除）';
+  };
+
+  const report = (result: { errors: string[]; warnings?: string[] }) => {
     setErrors(result.errors);
-    setWarnings(result.warnings);
+    setWarnings(result.warnings ?? []);
     if (result.errors.length > 0) {
       setStatusMessage(result.errors.join('；'), 'warning');
     } else {
@@ -204,12 +257,67 @@ export function AnalysisDialog({ onClose }: AnalysisDialogProps) {
       setErrors(['请先生成网格或选中已有网格对象']);
       return;
     }
-    report(saveSimulationCase(draft));
+    const result = saveSimulationCase(draft);
+    report(result);
+    if (result.ok && result.savedCase) {
+      setDraft(result.savedCase);
+    }
   };
 
   const handleRemoveItem = (itemId: string) => {
     if (draft) {
       mutateDraft(removeCaseItem(draft, itemId));
+    }
+  };
+
+  const handleCreateCase = () => {
+    if (!meshObject) {
+      setErrors(['请先生成网格，再创建工况']);
+      return;
+    }
+    const result = createCaseForMesh(meshObject.id);
+    report(result);
+    if (result.ok && result.createdCase) {
+      setDraft(result.createdCase);
+      setSelectedFaces([]);
+    }
+  };
+
+  const handleSwitchCase = (caseId: string) => {
+    const result = setActiveCase(caseId);
+    if (!result.ok) {
+      setErrors(result.errors);
+      return;
+    }
+    setErrors([]);
+    setWarnings([]);
+    // document.simulation 变化后 effect 会把草稿同步到新激活工况。
+  };
+
+  const handleDuplicateCase = (caseId: string) => {
+    const result = duplicateCase(caseId);
+    report(result);
+    if (result.ok && result.createdCase) {
+      setDraft(result.createdCase);
+    }
+  };
+
+  const handleDeleteCase = (caseId: string) => {
+    const result = deleteCase(caseId);
+    report(result);
+    if (result.ok) {
+      setDraft(getActiveCase());
+    }
+  };
+
+  const handleRenameCase = (caseId: string) => {
+    const result = renameCase(caseId, renameText);
+    report(result);
+    if (result.ok) {
+      setRenamingId(null);
+      if (draft?.id === caseId) {
+        setDraft(getCaseById(caseId));
+      }
     }
   };
 
@@ -325,10 +433,121 @@ export function AnalysisDialog({ onClose }: AnalysisDialogProps) {
         )}
       </section>
 
+      <section className="em-analysis__section" data-testid="analysis-case-list">
+        <h3>分析工况</h3>
+        {cases.length === 0 ? (
+          <p className="em-analysis__hint">
+            还没有分析工况。生成网格后点击「新建工况」，或保存当前分析设置自动创建。
+          </p>
+        ) : (
+          <ul className="em-analysis__cases" data-testid="analysis-cases">
+            {cases.map((item) => (
+              <li
+                key={item.id}
+                className={item.id === draft?.id ? 'em-analysis__case em-analysis__case--active' : 'em-analysis__case'}
+              >
+                <button
+                  type="button"
+                  className="em-button em-analysis__case-select"
+                  onClick={() => handleSwitchCase(item.id)}
+                  data-testid={`analysis-case-select-${item.name}`}
+                  title="切换到该工况"
+                >
+                  {item.name}
+                  {item.id === draft?.id ? '（当前）' : ''}
+                </button>
+                <span className="em-analysis__case-meta">
+                  网格：{meshNameOf(item.meshObjectId)} · {caseStatuses.get(item.id) ?? '未检查'}
+                </span>
+                {renamingId === item.id ? (
+                  <>
+                    <input
+                      type="text"
+                      value={renameText}
+                      autoFocus
+                      onChange={(event) => setRenameText(event.target.value)}
+                      data-testid="analysis-case-rename-input"
+                    />
+                    <button
+                      type="button"
+                      className="em-button"
+                      onClick={() => handleRenameCase(item.id)}
+                      data-testid="analysis-case-rename-confirm"
+                    >
+                      确定
+                    </button>
+                    <button
+                      type="button"
+                      className="em-button"
+                      onClick={() => setRenamingId(null)}
+                    >
+                      取消
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      className="em-button"
+                      onClick={() => {
+                        setRenamingId(item.id);
+                        setRenameText(item.name);
+                      }}
+                      data-testid={`analysis-case-rename-${item.name}`}
+                    >
+                      重命名
+                    </button>
+                    <button
+                      type="button"
+                      className="em-button"
+                      onClick={() => handleDuplicateCase(item.id)}
+                      data-testid={`analysis-case-duplicate-${item.name}`}
+                    >
+                      复制
+                    </button>
+                    <button
+                      type="button"
+                      className="em-button"
+                      onClick={() => handleDeleteCase(item.id)}
+                      data-testid={`analysis-case-delete-${item.name}`}
+                    >
+                      删除
+                    </button>
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        <button
+          type="button"
+          className="em-button"
+          onClick={handleCreateCase}
+          data-testid="analysis-create-case"
+        >
+          新建工况
+        </button>
+        <p className="em-analysis__hint">删除工况会同时删除该工况的全部求解结果。</p>
+      </section>
+
       <section className="em-analysis__section" data-testid="analysis-case-editor">
         <h3>边界条件与载荷</h3>
         {meshObject ? (
           <>
+            <div className="em-analysis__row">
+              <label>
+                工况名称
+                <input
+                  type="text"
+                  value={draft?.name ?? ''}
+                  disabled={!draft}
+                  onChange={(event) =>
+                    mutateDraft(draft ? { ...draft, name: event.target.value } : null)
+                  }
+                  data-testid="analysis-case-name"
+                />
+              </label>
+            </div>
             <p className="em-analysis__hint">勾选面组（几何实体 tag），再添加约束或载荷：</p>
             <div className="em-analysis__faces">
               {surfaceGroups.length === 0 ? (
