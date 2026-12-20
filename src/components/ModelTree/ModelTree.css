@@ -77,3 +77,40 @@
   color: var(--em-color-text-faint);
   font-size: var(--em-font-size-xs);
 }
+
+.em-tree__row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.em-tree__row .em-tree__node--button {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.em-tree__visibility {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: var(--em-radius-sm);
+  background: transparent;
+  color: var(--em-color-text-faint);
+  cursor: pointer;
+  transition:
+    background var(--em-transition-fast),
+    color var(--em-transition-fast);
+}
+
+.em-tree__visibility:hover {
+  background: var(--em-color-hover-bg);
+  color: var(--em-color-text);
+}
+
+.em-tree__visibility[aria-pressed='false'] {
+  color: var(--em-color-text-faint);
+}

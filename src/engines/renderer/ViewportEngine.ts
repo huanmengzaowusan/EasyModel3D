@@ -1,18 +1,19 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { disposeObjectTree } from './dispose';
-import { computeFitPose } from './fitCamera';
+import { computeFitPose, DEFAULT_VIEW_DIRECTION } from './fitCamera';
+import { ModelLayer } from './modelLayer';
 import {
   createAxes,
   createCamera,
   createGrid,
   createLights,
   createScene,
-  createTestCube,
   DEFAULT_CAMERA_POSITION,
   DEFAULT_CAMERA_TARGET,
 } from './sceneSetup';
 import { VIEWPORT_PALETTES, type ViewportPalette } from './theme';
+import type { ModelObject } from '../../core/types/document';
 import type {
   CameraInfo,
   RendererFactory,
@@ -97,7 +98,7 @@ export class ViewportEngine {
 
   private readonly axes: THREE.AxesHelper;
 
-  private readonly testCube: THREE.Mesh;
+  private readonly modelLayer: ModelLayer;
 
   private renderer: RendererSurface | null = null;
 
@@ -137,8 +138,8 @@ export class ViewportEngine {
     this.axes = createAxes();
     this.scene.add(this.axes);
 
-    this.testCube = createTestCube(this.palette);
-    this.contentRoot.add(this.testCube);
+    // 模型图层：把文档中的模型对象渲染到 contentRoot。
+    this.modelLayer = new ModelLayer(this.contentRoot, this.palette);
 
     let error: Error | null = null;
     const factory = options.createRenderer ?? createWebGLRenderer;
@@ -275,18 +276,41 @@ export class ViewportEngine {
     return this.controls ? this.controls.target : DEFAULT_CAMERA_TARGET;
   }
 
-  /** 恢复默认视角。 */
+  /**
+   * 恢复默认视角。
+   *
+   * 有模型内容时使用标准观察方向并自动框住内容，
+   * 避免模型被创建在原点之外时重置后「看不到任何东西」。
+   */
   resetView(): void {
     if (this.disposed) {
       return;
     }
-    this.camera.position.copy(DEFAULT_CAMERA_POSITION);
+
+    const box = new THREE.Box3().setFromObject(this.contentRoot);
+    const hasContent = !box.isEmpty();
+
+    if (hasContent) {
+      const pose = computeFitPose(box, this.camera, DEFAULT_VIEW_DIRECTION);
+      this.camera.position.copy(pose.position);
+    } else {
+      this.camera.position.copy(DEFAULT_CAMERA_POSITION);
+    }
     this.camera.up.set(0, 1, 0);
+
+    const target = hasContent
+      ? new THREE.Vector3().set(
+          (box.min.x + box.max.x) / 2,
+          (box.min.y + box.max.y) / 2,
+          (box.min.z + box.max.z) / 2,
+        )
+      : DEFAULT_CAMERA_TARGET;
+
     if (this.controls) {
-      this.controls.target.copy(DEFAULT_CAMERA_TARGET);
+      this.controls.target.copy(target);
       this.controls.update();
     } else {
-      this.camera.lookAt(DEFAULT_CAMERA_TARGET);
+      this.camera.lookAt(target);
     }
   }
 
@@ -309,6 +333,23 @@ export class ViewportEngine {
     } else {
       this.camera.lookAt(pose.target);
     }
+  }
+
+  /**
+   * 同步工程文档中的模型对象到三维场景。
+   *
+   * 文档是唯一数据源：视口不保存业务状态，只按对象列表增量重建显示网格。
+   */
+  syncModel(objects: ModelObject[]): void {
+    if (this.disposed) {
+      return;
+    }
+    this.modelLayer.reconcile(objects);
+  }
+
+  /** 当前已显示的模型对象数量。 */
+  get modelCount(): number {
+    return this.modelLayer.count;
   }
 
   setGridVisible(visible: boolean): void {
@@ -353,9 +394,7 @@ export class ViewportEngine {
     this.grid.visible = this.gridVisible;
     this.scene.add(this.grid);
 
-    const material = this.testCube.material as THREE.MeshStandardMaterial;
-    material.color.setHex(this.palette.model);
-    material.needsUpdate = true;
+    this.modelLayer.setTheme(this.palette);
   }
 
   /**
@@ -381,6 +420,7 @@ export class ViewportEngine {
     this.controls?.dispose();
     this.controls = null;
 
+    this.modelLayer.dispose();
     disposeObjectTree(this.scene);
     this.scene.clear();
 

@@ -29,6 +29,9 @@ interface CommandDefinition {
 阶段 2 新增的视图类命令：`view.resetCamera`（Home）、`view.fitModel`、
 `view.toggleGrid`、`view.toggleAxes`。
 
+阶段 3 新增的建模类命令：`model.box`、`model.sphere`、`model.cylinder`、`model.cone`，
+均在 `App.tsx` 中分发到 `modelingService`。
+
 ## 2. 状态存储
 
 ### useUiStore
@@ -54,18 +57,79 @@ interface CommandDefinition {
 | `selectedObjectId` | 当前选中对象 ID，可为空           |
 | `dirty`            | 是否有未保存修改                  |
 
-方法：`selectObject`、`setProjectName`、`resetDocument`。
+方法：
+
+| 方法                               | 说明                                        |
+| ---------------------------------- | ------------------------------------------- |
+| `selectObject(id)`                 | 设置当前选中对象 ID                         |
+| `setProjectName(name)`             | 修改工程名称                                |
+| `addObject(object)`                | 追加模型对象；ID 重复时抛出错误，不写入文档 |
+| `setObjectVisibility(id, visible)` | 设置对象显隐；对象不存在时不做修改          |
+| `toggleObjectVisibility(id)`       | 切换对象显隐                                |
+| `resetDocument(name)`              | 重置为空工程                                |
 
 ## 3. 领域类型
 
 文件：`src/core/types/document.ts`
 
 - `ProjectDocument`：工程文档。
-- `ModelObject`：模型对象（primitive / solid / mesh / sketch / feature）。
-- `Transform3D`：位置、旋转、缩放。
+- `ModelObject`：模型对象判别联合：
+  - `PrimitiveModelObject`（`kind: 'primitive'`）带 `primitiveType` 与按类型细分的
+    `parameters`（`BoxParameters` / `SphereParameters` / `CylinderParameters` / `ConeParameters`）；
+  - `GenericModelObject`（`kind: 'solid' | 'mesh' | 'sketch' | 'feature'`）使用
+    `Record<string, number | string | boolean>`。
+- `Transform3D`：位置（mm）、旋转（度）、缩放。
+- `isPrimitiveObject(object)`：判断是否为基础几何体。
+- `createTransform(position?, rotation?, scale?)`：生成变换，默认单位阵。
 - `createId(prefix)`：生成带前缀的唯一 ID。
 - `createEmptyProject(name)`：创建空工程。
 - `groupObjectsByKind(objects)`：按模型树分类归组。
+
+## 3.1 建模领域模块（阶段 3）
+
+文件：`src/core/modeling/`
+
+```ts
+// primitiveSpecs.ts
+getPrimitiveSpec(type): PrimitiveSpec;
+validatePrimitiveParameters(type, input?):
+  | { ok: true; parameters: PrimitiveParameters }
+  | { ok: false; errors: string[] };
+listPrimitiveParameters(type, parameters): PrimitiveParameterEntry[];
+
+// primitiveExtents.ts
+computePrimitiveExtents(type, parameters): { half: Vec3 };
+computeCascadePosition(existingObjects, type, parameters): Vec3;
+
+// createPrimitiveCommand.ts
+createPrimitiveCommand(input, context): CreatePrimitiveResult;
+buildPrimitiveName(type, existingObjects): string;
+```
+
+- 参数必须为有限数字且落在规格声明的范围内，否则返回错误且不产出对象。
+- 创建命令保证 ID 唯一；显式 ID 与已有对象重复时直接失败。
+
+## 3.2 建模应用服务（阶段 3）
+
+文件：`src/modules/modeling/modelingService.ts`
+
+```ts
+interface ModelingResult {
+  ok: boolean;
+  object: PrimitiveModelObject | null;
+  errors: string[];
+}
+
+modelingService.createPrimitive(type, overrides?): ModelingResult;
+modelingService.createBox(): ModelingResult;
+modelingService.createSphere(): ModelingResult;
+modelingService.createCylinder(): ModelingResult;
+modelingService.createCone(): ModelingResult;
+```
+
+- 界面层创建模型对象的唯一入口：校验参数 → 写入工程文档 → 选中新对象。
+- 失败时不写入文档，不会产生无效模型。
+- `overrides` 支持 `parameters`、`id`、`name`、`position`、`rotation`、`scale`。
 
 ## 4. 视口应用服务
 
@@ -98,12 +162,14 @@ class ViewportEngine {
 
   readonly scene: THREE.Scene;
   readonly camera: THREE.PerspectiveCamera;
-  readonly contentRoot: THREE.Group; // 模型内容根节点，阶段 3 起放真实对象
+  readonly contentRoot: THREE.Group; // 模型内容根节点，承载真实模型对象
   readonly error: Error | null; // 初始化失败原因
   readonly ready: boolean;
 
   getCameraInfo(): CameraInfo;
-  resetView(): void;
+  syncModel(objects: ModelObject[]): void; // 按文档对象列表同步显示网格
+  get modelCount(): number;
+  resetView(): void; // 有内容时用标准方向框住内容，无内容时回到默认机位
   fitToContent(): void;
   setGridVisible(visible: boolean): void;
   isGridVisible(): boolean;
@@ -133,7 +199,11 @@ class ViewportEngine {
 文件：`src/engines/renderer/sceneSetup.ts`、`src/engines/renderer/fitCamera.ts`
 
 - `createScene(palette)`、`createCamera(aspect)`、`createLights()`、
-  `createGrid(palette)`、`createAxes()`、`createTestCube(palette)`。
+  `createGrid(palette)`、`createAxes()`。
+- `src/engines/geometry/primitiveGeometry.ts`：`createPrimitiveGeometry(type, parameters)`
+  按类型与参数构建显示用几何体（三角网格近似，非精确 B-rep）。
+- `src/engines/renderer/modelLayer.ts`：`ModelLayer.reconcile(objects)` 增量同步显示网格，
+  `setTheme(palette)` 跟随主题换色，`dispose()` 回收几何体与材质。
 - `computeFitPose(box, camera, direction?, margin?)`：返回适配包围盒所需的
   `{ position, target, distance }`，可直接单元测试。
 

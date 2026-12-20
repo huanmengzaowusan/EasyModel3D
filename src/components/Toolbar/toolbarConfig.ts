@@ -1,13 +1,17 @@
 import {
   Activity,
   Box,
+  Circle,
+  Cylinder,
   FilePlus,
   FolderOpen,
   MousePointer2,
+  MoveUp,
   Pencil,
   Redo2,
   Save,
   Scissors,
+  Triangle,
   Undo2,
   type LucideIcon,
 } from 'lucide-react';
@@ -49,8 +53,23 @@ export const TOOLBAR_GROUPS: ToolbarGroupConfig[] = [
     items: [
       { id: 'select', label: '选择', icon: MousePointer2, kind: 'tool', tool: 'select' },
       { id: 'sketch', label: '草图', icon: Pencil, kind: 'command', commandId: 'model.sketch' },
-      { id: 'extrude', label: '拉伸', icon: Box, kind: 'command', commandId: 'model.extrude' },
+      { id: 'extrude', label: '拉伸', icon: MoveUp, kind: 'command', commandId: 'model.extrude' },
       { id: 'cut', label: '切除', icon: Scissors, kind: 'command', commandId: 'model.cut' },
+    ],
+  },
+  {
+    id: 'primitive',
+    items: [
+      { id: 'box', label: '长方体', icon: Box, kind: 'command', commandId: 'model.box' },
+      { id: 'sphere', label: '球体', icon: Circle, kind: 'command', commandId: 'model.sphere' },
+      {
+        id: 'cylinder',
+        label: '圆柱体',
+        icon: Cylinder,
+        kind: 'command',
+        commandId: 'model.cylinder',
+      },
+      { id: 'cone', label: '圆锥体', icon: Triangle, kind: 'command', commandId: 'model.cone' },
     ],
   },
   {

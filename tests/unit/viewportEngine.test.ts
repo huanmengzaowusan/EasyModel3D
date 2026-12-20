@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ViewportEngine } from '../../src/engines/renderer/ViewportEngine';
 import { VIEWPORT_PALETTES } from '../../src/engines/renderer/theme';
+import type { PrimitiveModelObject } from '../../src/core/types/document';
 import { createFakeRenderer, createSizedContainer } from '../helpers/fakeRenderer';
 
 describe('视口引擎', () => {
-  it('创建场景、灯光、网格、坐标轴与测试立方体', () => {
+  it('创建场景、灯光、网格与坐标轴，不预置测试模型', () => {
     const container = createSizedContainer(800, 600);
     const engine = new ViewportEngine({ container, createRenderer: () => createFakeRenderer() });
 
@@ -12,7 +13,34 @@ describe('视口引擎', () => {
     expect(engine.scene.getObjectByName('em3d-grid')).toBeTruthy();
     expect(engine.scene.getObjectByName('em3d-axes')).toBeTruthy();
     expect(engine.scene.getObjectByName('em3d-lights')).toBeTruthy();
-    expect(engine.contentRoot.getObjectByName('test-cube')).toBeTruthy();
+    // 阶段 3 起场景内容完全来自工程文档，不再内置测试立方体。
+    expect(engine.contentRoot.children).toHaveLength(0);
+
+    engine.dispose();
+  });
+
+  it('同步文档对象后场景中出现对应网格', () => {
+    const container = createSizedContainer(800, 600);
+    const engine = new ViewportEngine({ container, createRenderer: () => createFakeRenderer() });
+
+    const object: PrimitiveModelObject = {
+      id: 'body-sync',
+      name: '长方体 1',
+      kind: 'primitive',
+      primitiveType: 'box',
+      parameters: { width: 100, height: 50, depth: 30 },
+      transform: { position: [0, 25, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
+      materialId: null,
+      visible: true,
+    };
+
+    engine.syncModel([object]);
+    expect(engine.modelCount).toBe(1);
+    expect(engine.contentRoot.getObjectByName('body-sync')).toBeTruthy();
+
+    engine.syncModel([]);
+    expect(engine.modelCount).toBe(0);
+    expect(engine.contentRoot.children).toHaveLength(0);
 
     engine.dispose();
   });
@@ -113,6 +141,32 @@ describe('视口引擎', () => {
     expect(engine.isGridVisible()).toBe(false);
     expect(engine.toggleAxes()).toBe(false);
     expect(engine.isAxesVisible()).toBe(false);
+
+    engine.dispose();
+  });
+
+  it('有模型内容时重置视角会框住模型内容', () => {
+    const container = createSizedContainer(800, 600);
+    const engine = new ViewportEngine({ container, createRenderer: () => createFakeRenderer() });
+
+    const object: PrimitiveModelObject = {
+      id: 'body-reset',
+      name: '长方体 1',
+      kind: 'primitive',
+      primitiveType: 'box',
+      parameters: { width: 100, height: 50, depth: 30 },
+      transform: { position: [300, 25, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
+      materialId: null,
+      visible: true,
+    };
+    engine.syncModel([object]);
+
+    engine.resetView();
+
+    const info = engine.getCameraInfo();
+    expect(info.target[0]).toBeCloseTo(300);
+    expect(info.target[1]).toBeCloseTo(25);
+    expect(info.distance).toBeGreaterThan(0);
 
     engine.dispose();
   });

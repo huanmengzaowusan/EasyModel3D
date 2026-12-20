@@ -6,7 +6,10 @@ import { MenuBar } from '../components/MenuBar/MenuBar';
 import { Toolbar } from '../components/Toolbar/Toolbar';
 import type { CommandId } from '../core/commands/registry';
 import { useKeyboardShortcuts } from '../core/commands/useKeyboardShortcuts';
+import { getPrimitiveSpec } from '../core/modeling/primitiveSpecs';
+import type { PrimitiveType } from '../core/types/document';
 import { getDesktopBridge } from '../core/ipc/bridge';
+import { modelingService } from '../modules/modeling/modelingService';
 import { viewportController } from '../modules/viewport/viewportController';
 import { useUiStore } from '../stores/uiStore';
 
@@ -25,6 +28,21 @@ export function App() {
   const reportViewportResult = useCallback(
     (ok: boolean, successMessage: string, failureMessage: string) => {
       setStatusMessage(ok ? successMessage : failureMessage, ok ? 'success' : 'warning');
+    },
+    [setStatusMessage],
+  );
+
+  /** 建模命令统一入口：只调用建模服务，不直接接触文档或三维场景。 */
+  const runModelingCommand = useCallback(
+    (type: PrimitiveType) => {
+      const result = modelingService.createPrimitive(type);
+      if (!result.ok || !result.object) {
+        setStatusMessage('创建失败：' + result.errors.join('；'), 'warning');
+        return;
+      }
+      setStatusMessage(`已创建${getPrimitiveSpec(type).label}：${result.object.name}`, 'success');
+      // 新对象可能落在当前视野之外，创建后自动适配模型范围。
+      viewportController.fitModel();
     },
     [setStatusMessage],
   );
@@ -79,6 +97,18 @@ export function App() {
           );
           break;
         }
+        case 'model.box':
+          runModelingCommand('box');
+          break;
+        case 'model.sphere':
+          runModelingCommand('sphere');
+          break;
+        case 'model.cylinder':
+          runModelingCommand('cylinder');
+          break;
+        case 'model.cone':
+          runModelingCommand('cone');
+          break;
         case 'help.about':
           openDialog('about');
           break;
@@ -89,7 +119,15 @@ export function App() {
           console.warn('该命令尚未实现：', commandId);
       }
     },
-    [openDialog, reportViewportResult, resetLayout, toggleProperties, toggleTheme, toggleTree],
+    [
+      openDialog,
+      reportViewportResult,
+      resetLayout,
+      runModelingCommand,
+      toggleProperties,
+      toggleTheme,
+      toggleTree,
+    ],
   );
 
   useKeyboardShortcuts(runCommand);

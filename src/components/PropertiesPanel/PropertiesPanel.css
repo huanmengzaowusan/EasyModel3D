@@ -43,3 +43,9 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.em-properties__note {
+  margin: var(--em-space-2) 0 0;
+  color: var(--em-color-text-faint);
+  font-size: var(--em-font-size-xs);
+}

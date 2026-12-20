@@ -24,9 +24,6 @@ export const AXES_SIZE = 90;
 /** 坐标轴相对网格平面的抬升量（mm），用于避免深度冲突。 */
 export const AXES_LIFT = 0.2;
 
-/** 阶段 2 的测试立方体边长。 */
-export const TEST_CUBE_SIZE = 60;
-
 export function createScene(palette: ViewportPalette): THREE.Scene {
   const scene = new THREE.Scene();
   scene.name = 'em3d-scene';
@@ -79,17 +76,4 @@ export function createAxes(): THREE.AxesHelper {
   // 抬高极小距离，避免与网格中心线处于同一深度平面而闪烁。
   axes.position.y = AXES_LIFT;
   return axes;
-}
-
-export function createTestCube(palette: ViewportPalette): THREE.Mesh {
-  const geometry = new THREE.BoxGeometry(TEST_CUBE_SIZE, TEST_CUBE_SIZE, TEST_CUBE_SIZE);
-  const material = new THREE.MeshStandardMaterial({
-    color: palette.model,
-    roughness: 0.55,
-    metalness: 0.12,
-  });
-  const cube = new THREE.Mesh(geometry, material);
-  cube.name = 'test-cube';
-  cube.position.set(0, TEST_CUBE_SIZE / 2, 0);
-  return cube;
 }

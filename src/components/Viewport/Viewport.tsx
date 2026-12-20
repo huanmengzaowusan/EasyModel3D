@@ -8,6 +8,7 @@ import {
   type ViewportStats,
 } from '../../engines/renderer';
 import { viewportController } from '../../modules/viewport/viewportController';
+import { useDocumentStore } from '../../stores/documentStore';
 import { useUiStore } from '../../stores/uiStore';
 import './Viewport.css';
 
@@ -32,9 +33,13 @@ export function Viewport({ createRenderer }: ViewportProps) {
   const theme = useUiStore((state) => state.theme);
   const setStatusMessage = useUiStore((state) => state.setStatusMessage);
   const setCameraPosition = useUiStore((state) => state.setCameraPosition);
+  // 文档中的模型对象是视口显示内容的唯一来源。
+  const objects = useDocumentStore((state) => state.document.objects);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<ViewportEngine | null>(null);
+  const objectsRef = useRef(objects);
+  objectsRef.current = objects;
   const themeRef = useRef(theme);
   themeRef.current = theme;
 
@@ -73,6 +78,8 @@ export function Viewport({ createRenderer }: ViewportProps) {
 
     engineRef.current = engine;
     registerViewportEngine(engine);
+    // 引擎可能晚于文档建立，这里补一次同步。
+    engine.syncModel(objectsRef.current);
 
     if (engine.ready) {
       setStatus('ready');
@@ -92,6 +99,11 @@ export function Viewport({ createRenderer }: ViewportProps) {
   useEffect(() => {
     engineRef.current?.setTheme(theme);
   }, [theme]);
+
+  // 文档变化时同步三维场景：新增、删除、参数与显隐都在这里生效。
+  useEffect(() => {
+    engineRef.current?.syncModel(objects);
+  }, [objects]);
 
   const handleResetView = useCallback(() => {
     if (viewportController.resetView()) {

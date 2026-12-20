@@ -40,9 +40,16 @@ describe('命令注册表', () => {
 
   it('未实现的命令不可用，已实现的命令可用', () => {
     expect(isCommandEnabled('file.save')).toBe(false);
-    expect(isCommandEnabled('model.box')).toBe(false);
+    expect(isCommandEnabled('model.sketch')).toBe(false);
     expect(isCommandEnabled('view.toggleTree')).toBe(true);
     expect(isCommandEnabled('help.about')).toBe(true);
+  });
+
+  it('阶段 3 的四种基础几何体命令已实现', () => {
+    for (const id of ['model.box', 'model.sphere', 'model.cylinder', 'model.cone'] as const) {
+      expect(isCommandEnabled(id)).toBe(true);
+      expect(getCommand(id).phase).toBe('阶段 3');
+    }
   });
 
   it('每个未实现命令都标注了计划实现阶段', () => {

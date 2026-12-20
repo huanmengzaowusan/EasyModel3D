@@ -3,13 +3,24 @@ import {
   Box,
   ChevronDown,
   ChevronRight,
+  Circle,
+  Cylinder,
+  Eye,
+  EyeOff,
   FolderTree,
   Grid3x3,
   Layers,
   Pencil,
+  Triangle,
   type LucideIcon,
 } from 'lucide-react';
-import { MODEL_TREE_GROUPS, groupObjectsByKind } from '../../core/types/document';
+import {
+  MODEL_TREE_GROUPS,
+  groupObjectsByKind,
+  isPrimitiveObject,
+  type ModelObject,
+  type PrimitiveType,
+} from '../../core/types/document';
 import { useDocumentStore } from '../../stores/documentStore';
 import './ModelTree.css';
 
@@ -20,10 +31,25 @@ const GROUP_ICONS: Record<string, LucideIcon> = {
   meshes: Grid3x3,
 };
 
+const PRIMITIVE_ICONS: Record<PrimitiveType, LucideIcon> = {
+  box: Box,
+  sphere: Circle,
+  cylinder: Cylinder,
+  cone: Triangle,
+};
+
+function objectIcon(object: ModelObject): LucideIcon {
+  if (isPrimitiveObject(object)) {
+    return PRIMITIVE_ICONS[object.primitiveType];
+  }
+  return Box;
+}
+
 export function ModelTree() {
   const document = useDocumentStore((state) => state.document);
   const selectedObjectId = useDocumentStore((state) => state.selectedObjectId);
   const selectObject = useDocumentStore((state) => state.selectObject);
+  const toggleObjectVisibility = useDocumentStore((state) => state.toggleObjectVisibility);
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
 
   const grouped = useMemo(() => groupObjectsByKind(document.objects), [document.objects]);
@@ -71,25 +97,43 @@ export function ModelTree() {
                         {objects.length === 0 ? (
                           <li className="em-tree__placeholder">（空）</li>
                         ) : (
-                          objects.map((object) => (
-                            <li
-                              key={object.id}
-                              role="treeitem"
-                              aria-selected={object.id === selectedObjectId}
-                            >
-                              <button
-                                type="button"
-                                className={
-                                  'em-tree__node em-tree__node--button' +
-                                  (object.id === selectedObjectId ? ' em-tree__node--selected' : '')
-                                }
-                                onClick={() => selectObject(object.id)}
+                          objects.map((object) => {
+                            const Icon = objectIcon(object);
+                            return (
+                              <li
+                                key={object.id}
+                                role="treeitem"
+                                aria-selected={object.id === selectedObjectId}
                               >
-                                <Box size={13} className="em-tree__icon" />
-                                <span className="em-tree__label">{object.name}</span>
-                              </button>
-                            </li>
-                          ))
+                                <div className="em-tree__row">
+                                  <button
+                                    type="button"
+                                    className={
+                                      'em-tree__node em-tree__node--button' +
+                                      (object.id === selectedObjectId
+                                        ? ' em-tree__node--selected'
+                                        : '')
+                                    }
+                                    onClick={() => selectObject(object.id)}
+                                  >
+                                    <Icon size={13} className="em-tree__icon" />
+                                    <span className="em-tree__label">{object.name}</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="em-tree__visibility"
+                                    title={object.visible ? '隐藏对象' : '显示对象'}
+                                    aria-label={(object.visible ? '隐藏 ' : '显示 ') + object.name}
+                                    aria-pressed={object.visible}
+                                    data-testid={'model-tree-visibility-' + object.id}
+                                    onClick={() => toggleObjectVisibility(object.id)}
+                                  >
+                                    {object.visible ? <Eye size={13} /> : <EyeOff size={13} />}
+                                  </button>
+                                </div>
+                              </li>
+                            );
+                          })
                         )}
                       </ul>
                     )}
@@ -103,7 +147,7 @@ export function ModelTree() {
           <p className="em-empty-hint">
             当前工程还没有模型对象。
             <br />
-            阶段 3 起可从工具栏创建长方体、球体、圆柱体与圆锥体。
+            用工具栏的「长方体 / 球体 / 圆柱体 / 圆锥体」创建第一个模型。
           </p>
         ) : null}
       </div>

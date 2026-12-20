@@ -1,6 +1,8 @@
 /**
  * 核心领域类型：工程文档与模型对象。
- * 阶段 1 只定义骨架类型，后续阶段（建模 / 参数化 / CAE）在其上扩展。
+ *
+ * 阶段 3 起把模型对象拆分为「基础几何体」与「通用对象」两类，
+ * 基础几何体的参数按类型细分，不再依赖无约束的 Record。
  */
 
 export const SCHEMA_VERSION = '1.0';
@@ -11,8 +13,11 @@ export type LengthUnit = 'mm' | 'cm' | 'm' | 'in';
 export type MassUnit = 'kg' | 'g' | 't';
 
 export interface Transform3D {
+  /** 位置，单位与工程长度单位一致（默认 mm）。 */
   position: Vec3;
+  /** 旋转角，单位为度，依次绕 X / Y / Z 轴。 */
   rotation: Vec3;
+  /** 缩放系数。 */
   scale: Vec3;
 }
 
@@ -20,17 +25,35 @@ export type ModelObjectKind = 'primitive' | 'solid' | 'mesh' | 'sketch' | 'featu
 
 export type PrimitiveType = 'box' | 'sphere' | 'cylinder' | 'cone';
 
-export interface ModelObject {
-  id: string;
-  name: string;
-  kind: ModelObjectKind;
-  primitiveType?: PrimitiveType;
-  parameters: Record<string, number | string | boolean>;
-  transform: Transform3D;
-  materialId: string | null;
-  visible: boolean;
+/** 长方体参数（mm）。 */
+export interface BoxParameters {
+  width: number;
+  height: number;
+  depth: number;
 }
 
+/** 球体参数（mm）。 */
+export interface SphereParameters {
+  radius: number;
+}
+
+/** 圆柱体参数（mm）。 */
+export interface CylinderParameters {
+  radius: number;
+  height: number;
+}
+
+/** 圆锥体参数（mm）。 */
+export interface ConeParameters {
+  radius: number;
+  height: number;
+}
+
+/** 基础几何体参数集合，按 primitiveType 区分。 */
+export type PrimitiveParameters =
+  BoxParameters | SphereParameters | CylinderParameters | ConeParameters;
+
+/** 工程文档：阶段 5 起随工程文件一起持久化。 */
 export interface ProjectDocument {
   schemaVersion: string;
   projectId: string;
@@ -40,7 +63,44 @@ export interface ProjectDocument {
   objects: ModelObject[];
 }
 
-/** 生成带前缀的稳定唯一 ID（阶段 3 创建几何体时复用）。 */
+export interface ModelObjectBase {
+  id: string;
+  name: string;
+  transform: Transform3D;
+  materialId: string | null;
+  visible: boolean;
+}
+
+/** 阶段 3 的基础几何体对象。 */
+export interface PrimitiveModelObject extends ModelObjectBase {
+  kind: 'primitive';
+  primitiveType: PrimitiveType;
+  parameters: PrimitiveParameters;
+}
+
+/** 实体、网格、草图与特征等后续阶段使用的通用对象。 */
+export interface GenericModelObject extends ModelObjectBase {
+  kind: Exclude<ModelObjectKind, 'primitive'>;
+  parameters: Record<string, number | string | boolean>;
+}
+
+export type ModelObject = PrimitiveModelObject | GenericModelObject;
+
+/** 判断对象是否为阶段 3 的基础几何体。 */
+export function isPrimitiveObject(object: ModelObject): object is PrimitiveModelObject {
+  return object.kind === 'primitive';
+}
+
+/** 单位变换矩阵。 */
+export function createTransform(
+  position: Vec3 = [0, 0, 0],
+  rotation: Vec3 = [0, 0, 0],
+  scale: Vec3 = [1, 1, 1],
+): Transform3D {
+  return { position, rotation, scale };
+}
+
+/** 生成带前缀的稳定唯一 ID。 */
 export function createId(prefix: string): string {
   const cryptoRef = globalThis.crypto;
   const suffix =

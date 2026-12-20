@@ -49,10 +49,11 @@ src/
 ├── components/    按区域划分的界面组件，组件内自带样式文件
 ├── core/
 │   ├── types/     领域类型（文档、模型对象）
+│   ├── modeling/  建模领域逻辑（规格、名义尺寸、创建命令）
 │   ├── commands/  命令注册表
 │   └── ipc/       渲染进程访问桌面能力的入口
-├── engines/       计算引擎（renderer：Three.js 场景、相机、控制与资源管理）
-├── modules/       应用服务（viewport：视口操作门面，阶段 3 起扩展）
+├── engines/       计算引擎（renderer：Three.js 场景、相机、控制与资源管理；geometry：显示几何体）
+├── modules/       应用服务（viewport：视口操作门面；modeling：建模门面）
 ├── stores/        Zustand 状态
 ├── styles/        设计 token 与全局样式
 └── types/         全局类型声明（Electron 桥接契约）
@@ -71,10 +72,11 @@ Three.js
 ```
 
 - `src/engines/renderer/ViewportEngine.ts`：引擎主体，负责创建与释放全部三维资源。
-- `src/engines/renderer/sceneSetup.ts`：场景、相机、灯光、网格、坐标轴与测试立方体的纯构建函数。
+- `src/engines/renderer/sceneSetup.ts`：场景、相机、灯光、网格与坐标轴的纯构建函数。
 - `src/engines/renderer/fitCamera.ts`：适配模型与重置视角的相机位姿计算（纯函数，可单测）。
 - `src/engines/renderer/dispose.ts`：遍历释放几何体、材质与贴图。
 - `src/engines/renderer/theme.ts`：视口配色，跟随界面明暗主题切换。
+- `src/engines/renderer/modelLayer.ts`：模型图层，把文档对象映射为显示网格并负责回收。
 - `src/engines/renderer/viewportRegistry.ts`：登记当前活动引擎，供应用服务调用。
 - `src/modules/viewport/viewportController.ts`：界面与命令层唯一的视口入口。
 
@@ -88,9 +90,31 @@ React 组件 `src/components/Viewport/Viewport.tsx` 只负责挂载引擎、渲�
 - 三维视口配色集中在 `src/engines/renderer/theme.ts`，与界面 token 保持同一套色板。
 - 图标统一使用 Lucide React，尺寸 12 / 14 / 16 px 三档。
 
-## 8. 后续阶段规划
+## 8. 建模分层（阶段 3）
 
-- 阶段 3：`src/modules/modeling` 提供 ModelingService，工具栏不得直接操作 Three.js 场景；
-  模型对象挂载到引擎的 `contentRoot`，由引擎负责创建与回收显示网格。
+```text
+工具栏 / 菜单
+        ↓
+modelingService（应用服务：校验、写入文档、选中对象）
+        ↓
+createPrimitiveCommand（领域命令，纯函数：唯一 ID、自动命名）
+        ↓
+useDocumentStore.document.objects  ← 唯一数据源
+        ↓
+模型树 / 属性面板            视口组件
+                                ↓
+                    ViewportEngine.syncModel() → ModelLayer
+```
+
+- 界面层只调用 `ModelingService`，不得直接操作 Three.js 场景。
+- 视口不保存业务状态：`ModelLayer` 按对象 ID 增量同步显示网格，
+  参数变化才重建几何体，对象从文档删除时同步回收网格与几何体。
+- 领域逻辑（`core/modeling`）为纯函数，不依赖 React、Zustand 与 Three.js，可独立单测。
+
+详细决策见 [ADR-0005](decisions/ADR-0005-基础几何体建模与视口同步机制.md)。
+
+## 9. 后续阶段规划
+
+- 阶段 4：视口拾取选择、变换工具与属性面板参数编辑，写入仍走文档 → 视口自动同步。
 - 阶段 5：`src/modules/project` 提供工程序列化与文件读写。
 - 阶段 8：所有几何内核调用经 `GeometryKernelAdapter`，UI 组件不得直连内核 API。

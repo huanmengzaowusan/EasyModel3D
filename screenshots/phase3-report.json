@@ -1,0 +1,192 @@
+{
+  "webgl": {
+    "renderer": "WebKit WebGL",
+    "width": 884,
+    "height": 797
+  },
+  "steps": [
+    {
+      "action": "create:长方体",
+      "state": {
+        "treeNodes": [
+          "长方体 1"
+        ],
+        "objectCount": "1 个对象",
+        "hud": "绘制 3 · 三角面 12 · 距离 282.9 mm",
+        "camera": "相机 160.7, 125.0, 196.4",
+        "propertiesName": "长方体 1",
+        "propertiesType": "长方体",
+        "propertiesParameters": "宽度100 mm高度50 mm深度30 mm",
+        "propertiesTransform": "位置70.0 / 25.0 / 0.0 mm旋转0.0 / 0.0 / 0.0°缩放1.0 / 1.0 / 1.0×",
+        "status": "状态：已创建长方体：长方体 1"
+      }
+    },
+    {
+      "action": "create:球体",
+      "state": {
+        "treeNodes": [
+          "长方体 1",
+          "球体 1"
+        ],
+        "objectCount": "2 个对象",
+        "hud": "绘制 4 · 三角面 2988 · 距离 189.1 mm",
+        "camera": "相机 177.4, 108.5, 131.3",
+        "propertiesName": "球体 1",
+        "propertiesType": "球体",
+        "propertiesParameters": "半径30 mm",
+        "propertiesTransform": "位置170.0 / 30.0 / 0.0 mm旋转0.0 / 0.0 / 0.0°缩放1.0 / 1.0 / 1.0×",
+        "status": "状态：已创建球体：球体 1"
+      }
+    },
+    {
+      "action": "create:圆柱体",
+      "state": {
+        "treeNodes": [
+          "长方体 1",
+          "球体 1",
+          "圆柱体 1"
+        ],
+        "objectCount": "3 个对象",
+        "hud": "绘制 5 · 三角面 3180 · 距离 325.0 mm",
+        "camera": "相机 294.6, 173.6, 225.7",
+        "propertiesName": "圆柱体 1",
+        "propertiesType": "圆柱体",
+        "propertiesParameters": "半径25 mm高度60 mm",
+        "propertiesTransform": "位置245.0 / 30.0 / 0.0 mm旋转0.0 / 0.0 / 0.0°缩放1.0 / 1.0 / 1.0×",
+        "status": "状态：已创建圆柱体：圆柱体 1"
+      }
+    },
+    {
+      "action": "create:圆锥体",
+      "state": {
+        "treeNodes": [
+          "长方体 1",
+          "球体 1",
+          "圆柱体 1",
+          "圆锥体 1"
+        ],
+        "objectCount": "4 个对象",
+        "hud": "绘制 6 · 三角面 3276 · 距离 431.2 mm",
+        "camera": "相机 389.9, 220.5, 299.4",
+        "propertiesName": "圆锥体 1",
+        "propertiesType": "圆锥体",
+        "propertiesParameters": "半径25 mm高度60 mm",
+        "propertiesTransform": "位置315.0 / 30.0 / 0.0 mm旋转0.0 / 0.0 / 0.0°缩放1.0 / 1.0 / 1.0×",
+        "status": "状态：已创建圆锥体：圆锥体 1"
+      }
+    },
+    {
+      "screenshot": "phase3-modeling.png"
+    },
+    {
+      "action": "toggle-visibility",
+      "toggled": "隐藏 长方体 1"
+    },
+    {
+      "screenshot": "phase3-hide-object.png"
+    },
+    {
+      "screenshot": "phase3-fit-model.png"
+    },
+    {
+      "screenshot": "phase3-reset-view.png"
+    },
+    {
+      "screenshot": "phase3-light-theme.png"
+    }
+  ],
+  "consoleErrors": [],
+  "canvasReady": true,
+  "initial": {
+    "treeNodes": [],
+    "objectCount": "0 个对象",
+    "hud": "绘制 2 · 三角面 0 · 距离 316.9 mm",
+    "camera": "相机 180.0, 140.0, 220.0",
+    "propertiesName": null,
+    "propertiesType": null,
+    "propertiesParameters": null,
+    "propertiesTransform": null,
+    "status": "状态：就绪"
+  },
+  "afterCreateAll": {
+    "treeNodes": [
+      "长方体 1",
+      "球体 1",
+      "圆柱体 1",
+      "圆锥体 1"
+    ],
+    "objectCount": "4 个对象",
+    "hud": "绘制 6 · 三角面 3276 · 距离 431.2 mm",
+    "camera": "相机 389.9, 220.5, 299.4",
+    "propertiesName": "圆锥体 1",
+    "propertiesType": "圆锥体",
+    "propertiesParameters": "半径25 mm高度60 mm",
+    "propertiesTransform": "位置315.0 / 30.0 / 0.0 mm旋转0.0 / 0.0 / 0.0°缩放1.0 / 1.0 / 1.0×",
+    "status": "状态：已创建圆锥体：圆锥体 1"
+  },
+  "afterHide": {
+    "treeNodes": [
+      "长方体 1",
+      "球体 1",
+      "圆柱体 1",
+      "圆锥体 1"
+    ],
+    "objectCount": "4 个对象",
+    "hud": "绘制 5 · 三角面 3264 · 距离 431.2 mm",
+    "camera": "相机 389.9, 220.5, 299.4",
+    "propertiesName": "圆锥体 1",
+    "propertiesType": "圆锥体",
+    "propertiesParameters": "半径25 mm高度60 mm",
+    "propertiesTransform": "位置315.0 / 30.0 / 0.0 mm旋转0.0 / 0.0 / 0.0°缩放1.0 / 1.0 / 1.0×",
+    "status": "状态：已创建圆锥体：圆锥体 1"
+  },
+  "afterFit": {
+    "treeNodes": [
+      "长方体 1",
+      "球体 1",
+      "圆柱体 1",
+      "圆锥体 1"
+    ],
+    "objectCount": "4 个对象",
+    "hud": "绘制 6 · 三角面 3276 · 距离 540.7 mm",
+    "camera": "相机 487.2, 268.9, 375.4",
+    "propertiesName": "圆锥体 1",
+    "propertiesType": "圆锥体",
+    "propertiesParameters": "半径25 mm高度60 mm",
+    "propertiesTransform": "位置315.0 / 30.0 / 0.0 mm旋转0.0 / 0.0 / 0.0°缩放1.0 / 1.0 / 1.0×",
+    "status": "状态：视图已适配模型"
+  },
+  "afterReset": {
+    "treeNodes": [
+      "长方体 1",
+      "球体 1",
+      "圆柱体 1",
+      "圆锥体 1"
+    ],
+    "objectCount": "4 个对象",
+    "hud": "绘制 6 · 三角面 3276 · 距离 540.7 mm",
+    "camera": "相机 492.0, 264.0, 374.4",
+    "propertiesName": "圆锥体 1",
+    "propertiesType": "圆锥体",
+    "propertiesParameters": "半径25 mm高度60 mm",
+    "propertiesTransform": "位置315.0 / 30.0 / 0.0 mm旋转0.0 / 0.0 / 0.0°缩放1.0 / 1.0 / 1.0×",
+    "status": "状态：视角已重置"
+  },
+  "afterTheme": {
+    "treeNodes": [
+      "长方体 1",
+      "球体 1",
+      "圆柱体 1",
+      "圆锥体 1"
+    ],
+    "objectCount": "4 个对象",
+    "hud": "绘制 6 · 三角面 3276 · 距离 540.7 mm",
+    "camera": "相机 492.0, 264.0, 374.4",
+    "propertiesName": "圆锥体 1",
+    "propertiesType": "圆锥体",
+    "propertiesParameters": "半径25 mm高度60 mm",
+    "propertiesTransform": "位置315.0 / 30.0 / 0.0 mm旋转0.0 / 0.0 / 0.0°缩放1.0 / 1.0 / 1.0×",
+    "status": "状态：视角已重置"
+  },
+  "consoleMessages": []
+}

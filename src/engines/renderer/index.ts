@@ -15,14 +15,13 @@ export {
   DEFAULT_NEAR,
   GRID_DIVISIONS,
   GRID_SIZE,
-  TEST_CUBE_SIZE,
   createAxes,
   createCamera,
   createGrid,
   createLights,
   createScene,
-  createTestCube,
 } from './sceneSetup';
+export { ModelLayer, applyTransform, createModelMaterial, createModelMesh } from './modelLayer';
 export { VIEWPORT_PALETTES, type ViewportPalette } from './theme';
 export type {
   CameraInfo,

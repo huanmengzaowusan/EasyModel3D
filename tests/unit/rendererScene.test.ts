@@ -6,13 +6,11 @@ import {
   DEFAULT_FOV,
   GRID_DIVISIONS,
   GRID_SIZE,
-  TEST_CUBE_SIZE,
   createAxes,
   createCamera,
   createGrid,
   createLights,
   createScene,
-  createTestCube,
 } from '../../src/engines/renderer/sceneSetup';
 import { VIEWPORT_PALETTES } from '../../src/engines/renderer/theme';
 
@@ -64,16 +62,5 @@ describe('三维场景构建', () => {
     expect(box?.max.x).toBeCloseTo(AXES_SIZE);
     expect(box?.max.y).toBeCloseTo(AXES_SIZE);
     expect(box?.max.z).toBeCloseTo(AXES_SIZE);
-  });
-
-  it('测试立方体使用标准材质与正确尺寸', () => {
-    const cube = createTestCube(VIEWPORT_PALETTES.dark);
-    expect(cube).toBeInstanceOf(THREE.Mesh);
-    expect(cube.geometry).toBeInstanceOf(THREE.BoxGeometry);
-    const parameters = (cube.geometry as THREE.BoxGeometry).parameters;
-    expect(parameters.width).toBe(TEST_CUBE_SIZE);
-    expect(parameters.height).toBe(TEST_CUBE_SIZE);
-    expect(parameters.depth).toBe(TEST_CUBE_SIZE);
-    expect(cube.material).toBeInstanceOf(THREE.MeshStandardMaterial);
   });
 });
