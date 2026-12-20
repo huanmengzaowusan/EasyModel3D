@@ -1,6 +1,6 @@
 {
   "name": "easymodel3d",
-  "version": "0.11.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "description": "EasyModel 3D - 面向初学者的轻量级三维 CAD/CAE 建模软件",
@@ -34,7 +34,9 @@
     "capture:project": "npm run build && electron scripts/verify-project.cjs",
     "capture:history": "npm run build && electron scripts/verify-history.cjs",
     "capture:materials": "npm run build && electron scripts/verify-materials.cjs",
-    "capture:cad": "npm run build && electron scripts/verify-cad.cjs"
+    "capture:cad": "npm run build && electron scripts/verify-cad.cjs",
+    "generate-licenses": "node scripts/generate-licenses.cjs",
+    "dist": "npm run build && electron-builder --win nsis"
   },
   "dependencies": {
     "lucide-react": "^1.94.0",
@@ -73,17 +75,39 @@
   "build": {
     "appId": "com.easymodel3d.app",
     "productName": "EasyModel 3D",
+    "copyright": "Copyright © 2026 EasyModel 3D Team",
     "directories": {
-      "output": "release"
+      "output": "release",
+      "buildResources": "build"
     },
     "files": [
       "dist/**/*",
-      "package.json"
+      "package.json",
+      "LICENSE",
+      "docs/third-party-licenses.md",
+      "!node_modules/**/*"
     ],
+    "asar": true,
     "win": {
       "target": [
-        "nsis"
-      ]
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "EasyModel 3D",
+      "artifactName": "EasyModel3D-Setup-${version}.${ext}",
+      "license": "LICENSE"
     }
   }
 }

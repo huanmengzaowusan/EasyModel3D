@@ -2,6 +2,49 @@
 
 本文件记录 EasyModel 3D 的显著变更，格式参考 Keep a Changelog。
 
+## [1.0.0] — 阶段 12：发布和维护（首个正式发布版）
+
+### 新增
+
+- Windows NSIS 安装包（`npm run dist`）：
+  - electron-builder 配置完善：asar、x64、可选安装目录、桌面/开始菜单快捷方式、
+    安装时展示许可证；
+  - 应用图标 `build/icon.png`（512×512 立方线框风格）；
+  - 安装包只含 `dist`、`package.json`、`LICENSE` 与许可证报告，
+    排除 `node_modules`（主进程仅依赖 Electron 与 Node 内置模块，已核实），
+    产物 `EasyModel3D-Setup-1.0.0.exe` 约 127 MB；
+  - 免安装目录版 `release/win-unpacked/` 冒烟启动验证通过。
+- 第三方依赖许可证报告：
+  - `scripts/generate-licenses.cjs` 扫描运行时依赖与传递依赖，
+    生成 `docs/third-party-licenses.md`（顶层 6 个、传递 517 个）；
+  - opencascade.js 为 LGPL-2.1-only，分发要求（随附许可证文本、源码链接、
+    可重新链接）已在报告中说明；Gmsh / CalculiX 为外部子进程调用不捆绑，
+    不触发 GPL 传染；
+  - 新增 npm 脚本 `generate-licenses`。
+- 文档：
+  - `docs/user-manual.md` 用户手册（安装、界面、建模、材料、分析流程、故障排查）；
+  - `docs/packaging.md` 打包与发布策略（求解器不捆绑策略、离线运行验证、
+    全新 Windows 环境安装清单、异常退出与文件恢复验证步骤、发布前检查清单）；
+  - 补齐 `LICENSE`（MIT）文件。
+- 发布加固：生产构建 CSP 移除开发服务器地址（`connect-src 'self'`）。
+
+### 变更
+
+- 版本号 0.11.0 → 1.0.0；README 更新至发布状态（安装包、发布文档入口）。
+- 清理临时文件：删除自述为临时诊断工具的 `scripts/debug-kernel-probe.cjs`。
+
+### 验证
+
+- 打包版应用（win-unpacked）冒烟启动正常（窗口标题、主进程启动日志确认）；
+- 全量 `npm run verify`（lint / typecheck / 单元与组件测试 / build）执行；
+- 工程持久化实机验证脚本（`npm run capture:project`）执行。
+
+### 已知限制
+
+- 未做代码签名：安装时 SmartScreen 提示"未知发布者"属正常现象；
+- 安装包仅在 x64 Windows 验证，未覆盖 ARM 设备；
+- 求解结果的工程文件持久化与多工况管理仍为规划项。
+
 ## [0.11.0] — 阶段 11：后处理和报告
 
 ### 新增

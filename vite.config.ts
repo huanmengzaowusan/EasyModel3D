@@ -7,7 +7,20 @@ import react from '@vitejs/plugin-react';
  */
 export default defineConfig({
   base: './',
-  plugins: [react()],
+  plugins: [
+    react(),
+    {
+      // 发布加固：生产构建的 CSP 不应包含开发服务器地址（离线运行原则）。
+      name: 'harden-csp-for-production',
+      apply: 'build',
+      transformIndexHtml(html) {
+        return html.replace(
+          /connect-src[^;"]*/,
+          "connect-src 'self'",
+        );
+      },
+    },
+  ],
   server: {
     port: 5173,
     strictPort: true,

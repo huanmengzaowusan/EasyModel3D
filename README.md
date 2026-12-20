@@ -3,15 +3,13 @@
 面向初学者、学生与工程学习者的轻量级三维 CAD/CAE 建模软件。
 项目按阶段推进：先完成可验证的三维建模 MVP，再逐步引入参数化 CAD 与 CAE。
 
-> 当前版本：**v0.11.0 — 阶段 11：后处理和报告（结果云图、图例、变形显示与导出）**。
-> 阶段 8 已引入真实几何内核 OpenCascade.js（草图约束、拉伸/旋转、布尔与 STEP）。
-> 阶段 9 的「分析 → 前处理」面板已接入：Gmsh 检测、网格生成、节点/单元数与质量查看、
-> 面组约束/载荷定义和分析工况保存，网格在视口中以半透明表面加线框显示；
-> 阶段 10 打通 CalculiX `.inp` 生成与真实 `.frd` 结果解析；
-> 阶段 11 启用「分析 → 求解 / 结果查看」：真实求解后在视口显示位移 / von Mises 云图
-> （jet 色带图例、变形比例可调），支持位移/应力 CSV 与 Markdown 分析报告导出。
-> 求解结果为会话级数据，不写入工程文件。
-> 工程文件 schema 升级到 1.2，旧工程自动迁移。
+> 当前版本：**v1.0.0 — 阶段 12：发布与维护（首个正式发布版）**。
+> 完整功能链路：三维建模（OpenCascade.js 草图约束、拉伸/旋转、布尔与 STEP）→
+> 工程属性与材料（14 种内置材料）→ CAE 前处理（Gmsh 网格、约束与载荷）→
+> CalculiX 真实静力学求解 → 结果云图（位移 / von Mises、图例、变形比例）与
+> CSV / Markdown 报告导出。
+> 本阶段完成：Windows NSIS 安装包（`npm run dist`）、第三方依赖许可证报告、
+> 打包与发布策略文档、用户手册，工程文件 schema 1.2，旧工程自动迁移。
 
 ## 技术栈
 
@@ -71,6 +69,8 @@ npm start            # 生产构建后启动桌面应用
 | `npm run capture:history`   | 构建并执行撤销重做实机验证（撤销 + 重做 + 报告）     |
 | `npm run capture:materials` | 构建并执行工程属性实机验证（材料 + 质量 + 报告）     |
 | `npm run capture:cad`       | 构建并执行 CAD 实机验证（草图 + 拉伸 + STEP + 报告） |
+| `npm run dist`              | 构建 + electron-builder 生成 NSIS 安装包到 `release/` |
+| `npm run generate-licenses` | 重新生成第三方依赖许可证报告（docs/third-party-licenses.md） |
 
 ## 目录结构
 
@@ -219,13 +219,25 @@ EasyModel3D/
 
 未实现（已在界面中明确标注）：
 
-- STL / OBJ 几何交换（STEP 已实现，STL / OBJ 保留到几何交换阶段统一实现）
-- 求解结果的工程文件持久化与多工况管理（阶段 12；当前结果为会话级数据）
+- STL / OBJ 几何交换（STEP 已实现，STL / OBJ 规划中）
+- 求解结果的工程文件持久化与多工况管理（当前结果为会话级数据）
 - 等值线、切片、探针取值等高级后处理
+- 代码签名与自动更新通道
+
+## 安装包与发布
+
+- 构建安装包：`npm run dist`，产物为 `release/EasyModel3D-Setup-<版本>.exe`（NSIS，x64）；
+- 打包内容、外部求解器策略、离线运行与全新环境验证清单见
+  [打包与发布策略](docs/packaging.md)；
+- 用户使用说明见[用户手册](docs/user-manual.md)；
+- 第三方依赖许可证清单见 [docs/third-party-licenses.md](docs/third-party-licenses.md)。
 
 ## 文档
 
 - [架构说明](docs/architecture.md)
+- [用户手册](docs/user-manual.md)
+- [打包与发布策略](docs/packaging.md)
+- [第三方依赖许可证](docs/third-party-licenses.md)
 - [需求与版本范围](docs/requirements.md)
 - [工程文件格式](docs/data-format.md)
 - [模块接口约定](docs/api.md)

@@ -31,22 +31,22 @@
     ],
     "objectCount": "2 个对象",
     "width": null,
-    "status": "状态：已保存到 C:\\Users\\22624\\AppData\\Local\\Temp\\em3d-verify-xLCnHb\\DemoPart.em3d",
+    "status": "状态：已保存到 C:\\Users\\22624\\AppData\\Local\\Temp\\em3d-verify-hEWyoJ\\DemoPart.em3d",
     "fileLabel": "文件：DemoPart.em3d",
     "hud": "绘制 16 · 三角面 404 · 距离 499.1 mm",
     "title": "未命名工程 - EasyModel 3D"
   },
   "screenshotAfterSave": "E:\\工业软件\\Al项目\\简易建模工具\\EasyModel3D\\screenshots\\phase5-saved.png",
   "savedFile": {
-    "path": "C:\\Users\\22624\\AppData\\Local\\Temp\\em3d-verify-xLCnHb\\DemoPart.em3d",
-    "bytes": 1510,
-    "schemaVersion": "1.0",
+    "path": "C:\\Users\\22624\\AppData\\Local\\Temp\\em3d-verify-hEWyoJ\\DemoPart.em3d",
+    "bytes": 1531,
+    "schemaVersion": "1.2",
     "format": "em3d",
     "projectName": "未命名工程",
     "objectCount": 2,
     "objectIds": [
-      "body-101aeb9b",
-      "body-7ac4da50"
+      "body-6485dbf5",
+      "body-a2c146d6"
     ],
     "boxWidth": 300
   },

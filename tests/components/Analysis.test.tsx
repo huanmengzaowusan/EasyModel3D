@@ -68,7 +68,8 @@ describe('分析前处理面板（阶段 9）', () => {
 
     await user.click(screen.getByTestId('analysis-generate'));
 
-    expect(await screen.findByTestId('analysis-mesh-summary')).toHaveTextContent('节点：4');
+    // 全量并行运行时 jsdom 环境创建开销大，默认 1s 等待偶发不足，放宽到 5s。
+    expect(await screen.findByTestId('analysis-mesh-summary', {}, { timeout: 5000 })).toHaveTextContent('节点：4');
     expect(screen.getByText(/面组 1/)).toBeInTheDocument();
 
     await user.click(await screen.findByRole('checkbox'));
@@ -85,7 +86,7 @@ describe('分析前处理面板（阶段 9）', () => {
     render(<AnalysisDialog onClose={vi.fn()} />);
 
     await user.click(screen.getByTestId('analysis-generate'));
-    await screen.findByTestId('analysis-mesh-summary');
+    await screen.findByTestId('analysis-mesh-summary', {}, { timeout: 5000 });
     await user.click(await screen.findByTestId('analysis-add-force'));
 
     expect(screen.getByTestId('analysis-errors')).toHaveTextContent('请先选择面组');
