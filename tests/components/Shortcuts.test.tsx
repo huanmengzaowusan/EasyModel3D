@@ -15,9 +15,9 @@ describe('全局快捷键', () => {
     const user = userEvent.setup();
     render(<App />);
 
-    await user.keyboard('{Control>}s{/Control}');
+    await user.keyboard('{Control>}z{/Control}');
 
-    expect(screen.getByText(/「保存工程」预计 阶段 5 实现，当前不可用/)).toBeInTheDocument();
+    expect(screen.getByText(/「撤销」预计 阶段 6 实现，当前不可用/)).toBeInTheDocument();
   });
 
   it('触发已实现的命令时直接执行', async () => {
@@ -36,7 +36,7 @@ describe('全局快捷键', () => {
     await user.keyboard('{F1}');
     expect(screen.getByRole('dialog')).toBeInTheDocument();
 
-    await user.keyboard('{Control>}s{/Control}');
-    expect(screen.queryByText(/「保存工程」预计 阶段 5 实现，当前不可用/)).not.toBeInTheDocument();
+    await user.keyboard('{Control>}z{/Control}');
+    expect(screen.queryByText(/「撤销」预计 阶段 6 实现，当前不可用/)).not.toBeInTheDocument();
   });
 });

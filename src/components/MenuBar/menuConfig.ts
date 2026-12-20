@@ -1,6 +1,10 @@
 import type { CommandId } from '../../core/commands/registry';
 
-export type MenuItemConfig = { type: 'command'; commandId: CommandId } | { type: 'separator' };
+export type MenuItemConfig =
+  | { type: 'command'; commandId: CommandId }
+  | { type: 'separator' }
+  /** 最近工程列表，条目来自主进程持久化的记录。 */
+  | { type: 'recent-projects' };
 
 export interface MenuConfig {
   id: string;
@@ -17,6 +21,9 @@ export const MENUS: MenuConfig[] = [
       { type: 'command', commandId: 'file.open' },
       { type: 'command', commandId: 'file.save' },
       { type: 'command', commandId: 'file.saveAs' },
+      { type: 'separator' },
+      { type: 'recent-projects' },
+      { type: 'command', commandId: 'file.clearRecent' },
       { type: 'separator' },
       { type: 'command', commandId: 'file.exit' },
     ],

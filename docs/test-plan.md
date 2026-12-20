@@ -164,3 +164,54 @@
 - [x] 全程 `consoleErrors` 与 `consoleMessages` 均为空。
 - [x] 截图：`phase4-create.png`、`phase4-cleared.png`、`phase4-picked.png`、
       `phase4-edit-width.png`、`phase4-transform-tool.png`、`phase4-delete.png`。
+
+## 11. 阶段 5 测试用例与结果
+
+执行命令：`npm run test`（Vitest 5，jsdom 环境）
+
+| 文件                                          | 用例 | 覆盖内容                                                                                                                                                                                         | 结果 |
+| --------------------------------------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---- |
+| `tests/unit/projectSerializer.test.ts`        | 8    | manifest + document 结构、版本号、深拷贝、时间戳、JSON 解析、损坏与空文件拒绝、文件名推导                                                                                                        | 通过 |
+| `tests/unit/projectValidator.test.ts`         | 12   | 合法文件通过、根节点/manifest/document 缺失、schemaVersion 缺失、未知单位、ID 重复、参数缺失与越界、变换非有限值、visible 类型、未知类型、格式不一致告警                                         | 通过 |
+| `tests/unit/projectMigrations.test.ts`        | 7    | 版本比较、版本探测、当前版本不迁移、v0.9 → v1.0 迁移、未来版本拒绝、缺少版本号报错                                                                                                               | 通过 |
+| `tests/unit/projectLoad.test.ts`              | 5    | 合法文件载入、损坏文件、缺字段文件、旧版本迁移后载入、未来版本拒绝                                                                                                                               | 通过 |
+| `tests/unit/projectService.test.ts`           | 15   | 首次保存走另存为、保存失败保留未保存标记、另存为路径、取消保存、打开工程、非法文件不破坏文档、新建清空、自动保存独立通道、无修改不自动保存、最近列表登记、未保存确认三种分支、恢复后仍标记未保存 | 通过 |
+| `tests/unit/documentStore.test.ts`            | 4    | 载入文档整体替换并清空选中、标记已保存、重置清空路径、删除对象清理选中                                                                                                                           | 通过 |
+| `tests/components/ProjectFile.test.tsx`       | 5    | 工具栏保存写入文件、状态栏未保存标记、Ctrl+S 保存、损坏文件报错且文档不变、打开后模型树与状态栏同步                                                                                              | 通过 |
+| `tests/unit/commands.test.ts`（更新）         | +1   | 阶段 5 的五个工程命令已实现                                                                                                                                                                      | 通过 |
+| `tests/components/MenuBar.test.tsx`（更新）   | +2   | 文件菜单命令已启用、最近工程为空时的明确占位                                                                                                                                                     | 通过 |
+| `tests/components/Shortcuts.test.tsx`（更新） | —    | 改用仍未实现的 Ctrl+Z 验证「未实现命令给出明确提示」，断言强度不变                                                                                                                               | 通过 |
+
+阶段 5 新增 **7 个测试文件、56 个用例**（含对既有测试文件的更新）。
+
+合计：**34 个测试文件、197 个用例全部通过**（阶段 1 ~ 阶段 4 的用例保持通过）。
+
+> 说明：`tests/components/MenuBar.test.tsx` 原先以「新建工程」作为未实现命令的样本，
+> 该命令在阶段 5 已实现，因此改用「撤销」继续验证未实现命令的禁用与标注行为；
+> `tests/components/Shortcuts.test.tsx` 同理改用 Ctrl+Z。
+> 断言强度未做任何弱化。
+
+## 12. 实机验收（阶段 5）
+
+执行命令：`npm run capture:project`（构建后启动 Electron 离屏窗口，
+以**两个真实 Electron 进程**完成「保存 → 关闭 → 重新打开」闭环；
+报告写入 `screenshots/phase5-report.json`）
+
+- [x] 创建长方体与圆柱体，属性面板把宽度改为 300 后视口相机距离由 189.1 mm 变为
+      499.1 mm，说明几何真实变化。
+- [x] 按 Ctrl+S 真实触发保存，磁盘生成 `DemoPart.em3d`（1510 字节）：
+      `format=em3d`、`schemaVersion=1.0`、对象数 2、长方体宽度 300。
+- [x] 保存后状态栏显示「文件：DemoPart.em3d」，窗口标题去掉未保存标记「*」。
+- [x] 「文件 → 最近工程」显示刚保存的工程，列表由主进程持久化。
+- [x] 自动保存副本写入用户数据目录的 `autosave/`，
+      手动保存文件的内容与修改时间均未改变——自动保存不覆盖手动保存成果。
+- [x] 打开损坏文件：状态栏提示「工程文件不是合法的 JSON：…（含位置信息）」，
+      原有 2 个模型对象完好无损。
+- [x] 有未保存修改时关闭窗口弹出确认框「工程「未命名工程」有未保存的更改。」，
+      选择后窗口才真正关闭。
+- [x] **第二个全新进程**启动时为「0 个对象」（无任何残留数据），
+      打开刚才保存的工程后恢复为「2 个对象」，视口绘制 4 次、三角面 204。
+- [x] 重新打开后选中长方体，属性面板读回的宽度为 300，与磁盘文件完全一致。
+- [x] 两阶段 `consoleErrors` 均为空。
+- [x] 截图：`phase5-before-save.png`、`phase5-saved.png`、`phase5-broken-file.png`、
+      `phase5-reopened.png`。

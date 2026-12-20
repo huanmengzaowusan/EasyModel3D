@@ -39,10 +39,23 @@ describe('命令注册表', () => {
   });
 
   it('未实现的命令不可用，已实现的命令可用', () => {
-    expect(isCommandEnabled('file.save')).toBe(false);
+    expect(isCommandEnabled('edit.undo')).toBe(false);
     expect(isCommandEnabled('model.sketch')).toBe(false);
     expect(isCommandEnabled('view.toggleTree')).toBe(true);
     expect(isCommandEnabled('help.about')).toBe(true);
+  });
+
+  it('阶段 5 的工程文件命令已实现', () => {
+    for (const id of [
+      'file.new',
+      'file.open',
+      'file.save',
+      'file.saveAs',
+      'file.clearRecent',
+    ] as const) {
+      expect(isCommandEnabled(id)).toBe(true);
+      expect(getCommand(id).phase).toBe('阶段 5');
+    }
   });
 
   it('阶段 3 的四种基础几何体命令已实现', () => {

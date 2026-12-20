@@ -1,5 +1,7 @@
 import { BrowserWindow, app, ipcMain } from 'electron';
 import { IPC_CHANNELS } from './channels';
+import { registerProjectIpcHandlers } from './project';
+import { confirmClose } from './windowClose';
 import type { AppRuntimeInfo } from './types';
 
 /**
@@ -14,6 +16,10 @@ export function registerIpcHandlers(getWindow: () => BrowserWindow | null): void
     chromeVersion: process.versions.chrome ?? '',
     nodeVersion: process.versions.node ?? '',
   }));
+
+  ipcMain.handle(IPC_CHANNELS.appConfirmClose, () => {
+    confirmClose(getWindow);
+  });
 
   ipcMain.handle(IPC_CHANNELS.windowMinimize, () => {
     getWindow()?.minimize();
@@ -50,4 +56,6 @@ export function registerIpcHandlers(getWindow: () => BrowserWindow | null): void
   ipcMain.handle(IPC_CHANNELS.windowIsMaximized, () => {
     return getWindow()?.isMaximized() ?? false;
   });
+
+  registerProjectIpcHandlers(getWindow);
 }

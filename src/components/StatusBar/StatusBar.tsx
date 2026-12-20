@@ -4,9 +4,17 @@ import { useDocumentStore } from '../../stores/documentStore';
 import { useUiStore } from '../../stores/uiStore';
 import './StatusBar.css';
 
+/** 从绝对路径中取出文件名，用于状态栏紧凑显示。 */
+function toFileName(filePath: string): string {
+  const parts = filePath.split(/[\\/]/).filter((part) => part !== '');
+  return parts.length > 0 ? parts[parts.length - 1] : filePath;
+}
+
 export function StatusBar() {
   const document = useDocumentStore((state) => state.document);
   const selectedObjectId = useDocumentStore((state) => state.selectedObjectId);
+  const currentFilePath = useDocumentStore((state) => state.currentFilePath);
+  const dirty = useDocumentStore((state) => state.dirty);
   const statusMessage = useUiStore((state) => state.statusMessage);
   const statusTone = useUiStore((state) => state.statusTone);
   const cameraPosition = useUiStore((state) => state.cameraPosition);
@@ -23,6 +31,8 @@ export function StatusBar() {
       cancelled = true;
     };
   }, []);
+
+  const fileLabel = currentFilePath ? toFileName(currentFilePath) : '未保存';
 
   return (
     <footer className="em-statusbar" data-testid="status-bar">
@@ -47,6 +57,14 @@ export function StatusBar() {
           {cameraPosition ? cameraPosition.map((value) => value.toFixed(1)).join(' / ') : '—'}
         </span>
         <span className="em-statusbar__item">选择对象：{selectedObjectId ? 1 : 0}</span>
+        <span
+          className="em-statusbar__item em-statusbar__item--file"
+          data-testid="status-bar-file"
+          title={currentFilePath ?? '尚未保存到磁盘'}
+        >
+          文件：{fileLabel}
+          {dirty ? ' *' : ''}
+        </span>
       </div>
       <div className="em-statusbar__group em-statusbar__group--end">
         {runtimeInfo ? (

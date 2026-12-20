@@ -12,6 +12,8 @@ export interface DocumentState {
   document: ProjectDocument;
   selectedObjectId: string | null;
   dirty: boolean;
+  /** 当前工程对应的磁盘文件路径；从未保存过时为 null。 */
+  currentFilePath: string | null;
   /**
    * 设置当前选中对象 ID。
    *
@@ -34,6 +36,17 @@ export interface DocumentState {
   setObjectName: (id: string, name: string) => boolean;
   /** 删除对象；若删除的是当前选中对象，同时清理选择状态。 */
   removeObject: (id: string) => boolean;
+  /** 标记工程存在未保存修改。 */
+  markDirty: () => void;
+  /** 标记工程已保存到指定文件，并清除修改标记。 */
+  markSaved: (filePath: string) => void;
+  /**
+   * 用磁盘上的工程整体替换当前文档。
+   *
+   * 打开工程与恢复自动保存共用该入口：替换后必须清空选中状态，
+   * 避免属性面板引用上一个工程的对象。
+   */
+  loadDocument: (document: ProjectDocument, filePath: string | null) => void;
   resetDocument: (name?: string) => void;
 }
 
@@ -41,6 +54,7 @@ export const useDocumentStore = create<DocumentState>()((set, get) => ({
   document: createEmptyProject(),
   selectedObjectId: null,
   dirty: false,
+  currentFilePath: null,
   selectObject: (id) =>
     set((state) => {
       if (id === null) {
@@ -153,8 +167,22 @@ export const useDocumentStore = create<DocumentState>()((set, get) => ({
     }));
     return true;
   },
+  markDirty: () => set({ dirty: true }),
+  markSaved: (filePath) => set({ currentFilePath: filePath, dirty: false }),
+  loadDocument: (document, filePath) =>
+    set({
+      document,
+      selectedObjectId: null,
+      currentFilePath: filePath,
+      dirty: false,
+    }),
   resetDocument: (name) =>
-    set({ document: createEmptyProject(name), selectedObjectId: null, dirty: false }),
+    set({
+      document: createEmptyProject(name),
+      selectedObjectId: null,
+      currentFilePath: null,
+      dirty: false,
+    }),
 }));
 
 export function selectSelectedObject(

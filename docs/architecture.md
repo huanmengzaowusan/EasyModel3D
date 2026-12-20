@@ -6,10 +6,10 @@
 EasyModel 3D
 ├── 桌面应用层        electron/main.ts、electron/preload.ts、electron/ipc/
 ├── 用户界面层        src/components/
-├── 应用服务层        src/modules/（视口控制器，阶段 3 起增加建模等服务）
-├── 核心领域层        src/core/（类型、命令注册表、IPC 契约）
+├── 应用服务层        src/modules/（视口、建模、选择、工程持久化服务）
+├── 核心领域层        src/core/（类型、命令注册表、工程文件格式、IPC 契约）
 ├── 计算引擎层        src/engines/renderer/（Three.js 渲染引擎）
-└── 数据层            src/stores/ + 工程文件（阶段 5 引入）
+└── 数据层            src/stores/ + 工程文件（.em3d）
 ```
 
 ## 2. 进程与安全边界
@@ -18,6 +18,8 @@ EasyModel 3D
 - 主进程与渲染进程之间只通过 preload 暴露的 `window.em3d` 受控 API 通信。
 - IPC 通道名集中在 `electron/ipc/channels.ts`，主进程在 `electron/ipc/index.ts` 统一注册。
 - 外部链接统一交给系统浏览器，应用窗口禁止新开窗口与页面跳转。
+- **文件系统访问全部在主进程**：渲染进程没有 Node.js 权限，读取、保存、
+  最近工程列表与自动保存副本都经由受控 IPC，主进程不信任渲染进程入参。
 
 > 说明：`sandbox` 关闭是刻意选择，原因是沙箱化的 preload 无法 require 本地模块，
 > 会导致 IPC 通道常量无法复用单一来源。渲染进程本身仍然被隔离，不具备 Node 权限。
@@ -28,7 +30,8 @@ EasyModel 3D
 | Store              | 职责                                                               | 持久化                         |
 | ------------------ | ------------------------------------------------------------------ | ------------------------------ |
 | `useUiStore`       | 面板显隐与宽度、当前工具、变换工具模式、主题、状态栏文案、相机坐标 | localStorage（面板布局与主题） |
-| `useDocumentStore` | 工程文档、选中对象 ID、对象属性、修改标记                          | 否（阶段 5 引入工程文件）      |
+| `useDocumentStore` | 工程文档、选中对象 ID、对象属性、修改标记、当前工程文件路径        | 否（写入 .em3d 工程文件）      |
+| `useProjectStore`  | 最近工程列表、当前工程创建时间、待恢复的自动保存内容               | 否（最近列表由主进程持久化）   |
 
 界面状态与文档状态分离：UI 布局变化不会污染工程数据，工程数据变化也不会影响布局。
 
@@ -50,10 +53,11 @@ src/
 ├── core/
 │   ├── types/     领域类型（文档、模型对象、视口类型）
 │   ├── modeling/  建模领域逻辑（规格、名义尺寸、创建 / 参数 / 变换命令）
+│   ├── project/   工程文件格式（schema、序列化、校验、迁移）
 │   ├── commands/  命令注册表
 │   └── ipc/       渲染进程访问桌面能力的入口
 ├── engines/       计算引擎（renderer：Three.js 场景、相机、控制、拾取与资源管理；geometry：显示几何体）
-├── modules/       应用服务（viewport：视口操作门面；modeling：建模门面；selection：选择与编辑门面）
+├── modules/       应用服务（viewport / modeling / selection / project）
 ├── stores/        Zustand 状态
 ├── styles/        设计 token 与全局样式
 └── types/         全局类型声明（Electron 桥接契约）
@@ -139,8 +143,41 @@ useDocumentStore.document.objects  ← 唯一数据源
 
 详细决策见 [ADR-0006](decisions/ADR-0006-选择拾取与变换编辑机制.md)。
 
-## 11. 后续阶段规划
+## 11. 工程持久化分层（阶段 5）
 
-- 阶段 5：`src/modules/project` 提供工程序列化与文件读写。
+```text
+菜单 / 工具栏 / 快捷键 / 关闭确认
+        ↓
+projectService（应用服务：新建、保存、另存为、打开、自动保存、恢复、未保存确认）
+        ↓
+core/project（纯领域模块：序列化 → 迁移 → 校验）
+        ↓
+preload 受控 API（window.em3d.project）
+        ↓
+主进程 projectFile.ts（原子写入、文件对话框、最近列表、自动保存槽位）
+        ↓
+磁盘（.em3d / userData）
+```
+
+- `src/core/project/` 为纯函数模块，不依赖 Electron、React 与状态层：
+  - `schema.ts`：文件结构与版本常量；
+  - `serializer.ts`：文档 → 文件文本、文件文本 → JSON；
+  - `migrations.ts`：版本迁移链；
+  - `validator.ts`：结构与数值合法性校验；
+  - `index.ts`：`loadProjectFile` 串起「解析 → 迁移 → 校验」。
+- `src/modules/project/projectService.ts` 是界面层唯一的工程文件入口：
+  界面不直接调用 IPC，也不直接操作文档结构。
+- `electron/ipc/projectFile.ts` 负责一切磁盘操作，写入采用临时文件 + 原子替换。
+- `useDocumentStore.loadDocument` 是「用磁盘内容整体替换当前工程」的唯一入口，
+  替换时必须清空选中状态，避免属性面板残留旧对象引用。
+- 关闭确认：主进程 `close` 事件先 `preventDefault`，
+  由渲染进程询问用户，确认后才通过 `app:confirm-close` 真正关闭。
+
+详细决策见 [ADR-0007](decisions/ADR-0007-工程文件持久化与原子写入.md)。
+
+## 12. 后续阶段规划
+
 - 阶段 6：建立 Command 接口与撤销 / 重做历史栈，届时本阶段的编辑才可回退。
+- 阶段 7：材料库与体积 / 面积 / 质量计算，材料快照写入工程的 `materials` 段。
 - 阶段 8：所有几何内核调用经 `GeometryKernelAdapter`，UI 组件不得直连内核 API。
+- 阶段 12：工程格式随几何 / 网格 / 求解数据扩展，届时新增 manifest 段与迁移规则。

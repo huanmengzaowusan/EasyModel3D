@@ -1,13 +1,28 @@
 import { useEffect, useRef, useState } from 'react';
 import { getCommand, PLANNED_BADGE_TEXT, type CommandId } from '../../core/commands/registry';
+import { useProjectStore } from '../../stores/projectStore';
 import { MENUS, type MenuItemConfig } from './menuConfig';
 import './MenuBar.css';
 
 export interface MenuBarProps {
   onCommand: (commandId: CommandId) => void;
+  /** 打开最近工程列表中的某个工程。 */
+  onOpenRecent: (filePath: string) => void;
 }
 
-export function MenuBar({ onCommand }: MenuBarProps) {
+/** 把 ISO 时间格式化为「MM-DD HH:mm」，避免依赖地区设置导致显示不稳定。 */
+function formatOpenedAt(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return '';
+  }
+  const pad = (value: number): string => String(value).padStart(2, '0');
+  return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(
+    date.getMinutes(),
+  )}`;
+}
+
+export function MenuBar({ onCommand, onOpenRecent }: MenuBarProps) {
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -40,6 +55,11 @@ export function MenuBar({ onCommand }: MenuBarProps) {
     onCommand(commandId);
   };
 
+  const handleOpenRecent = (filePath: string) => {
+    setOpenMenuId(null);
+    onOpenRecent(filePath);
+  };
+
   return (
     <div className="em-menubar" ref={containerRef} role="menubar" aria-label="主菜单">
       <span className="em-menubar__brand">EasyModel 3D</span>
@@ -65,7 +85,11 @@ export function MenuBar({ onCommand }: MenuBarProps) {
               </button>
               {isOpen ? (
                 <ul className="em-menu" role="menu" aria-label={menu.label}>
-                  <MenuItems items={menu.items} onSelect={handleSelect} />
+                  <MenuItems
+                    items={menu.items}
+                    onSelect={handleSelect}
+                    onOpenRecent={handleOpenRecent}
+                  />
                 </ul>
               ) : null}
             </li>
@@ -79,14 +103,44 @@ export function MenuBar({ onCommand }: MenuBarProps) {
 interface MenuItemsProps {
   items: MenuItemConfig[];
   onSelect: (commandId: CommandId) => void;
+  onOpenRecent: (filePath: string) => void;
 }
 
-function MenuItems({ items, onSelect }: MenuItemsProps) {
+function MenuItems({ items, onSelect, onOpenRecent }: MenuItemsProps) {
+  const recentProjects = useProjectStore((state) => state.recentProjects);
+
   return (
     <>
       {items.map((item, index) => {
         if (item.type === 'separator') {
           return <li key={'separator-' + index} className="em-menu__separator" role="separator" />;
+        }
+        if (item.type === 'recent-projects') {
+          return (
+            <li key="recent-projects" role="none" className="em-menu__recent">
+              <span className="em-menu__recent-title">最近工程</span>
+              {recentProjects.length === 0 ? (
+                <span className="em-menu__recent-empty" data-testid="menu-recent-empty">
+                  （暂无记录）
+                </span>
+              ) : (
+                recentProjects.map((entry) => (
+                  <button
+                    key={entry.path}
+                    type="button"
+                    role="menuitem"
+                    className="em-menu__item"
+                    title={entry.path}
+                    data-testid={'menu-recent-' + entry.path}
+                    onClick={() => onOpenRecent(entry.path)}
+                  >
+                    <span className="em-menu__item-label em-menu__recent-name">{entry.name}</span>
+                    <span className="em-menu__item-shortcut">{formatOpenedAt(entry.openedAt)}</span>
+                  </button>
+                ))
+              )}
+            </li>
+          );
         }
         const command = getCommand(item.commandId);
         const enabled = command.status === 'implemented';

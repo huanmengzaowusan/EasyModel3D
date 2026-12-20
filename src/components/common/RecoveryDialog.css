@@ -1,0 +1,35 @@
+.em-recovery__lead {
+  margin: 0 0 var(--em-space-3);
+  line-height: var(--em-line-height);
+}
+
+.em-recovery__list {
+  margin: 0 0 var(--em-space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--em-space-2);
+}
+
+.em-recovery__row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--em-space-3);
+}
+
+.em-recovery__row dt {
+  flex: 0 0 auto;
+  min-width: 96px;
+  color: var(--em-color-text-muted);
+}
+
+.em-recovery__row dd {
+  margin: 0;
+  min-width: 0;
+  word-break: break-all;
+}
+
+.em-recovery__note {
+  margin: 0;
+  color: var(--em-color-text-muted);
+  line-height: var(--em-line-height);
+}

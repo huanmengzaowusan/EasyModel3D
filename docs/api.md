@@ -272,19 +272,35 @@ class ViewportEngine {
 渲染进程通过 `window.em3d` 访问桌面能力，类型定义见 `src/types/electron.d.ts`，
 统一入口为 `src/core/ipc/bridge.ts`。
 
-```ts
+``ts
 interface Em3dBridge {
-  app: { getInfo(): Promise<Em3dRuntimeInfo> };
-  window: {
-    minimize(): Promise<void>;
-    maximize(): Promise<void>;
-    unmaximize(): Promise<void>;
-    toggleMaximize(): Promise<void>;
-    close(): Promise<void>;
-    isMaximized(): Promise<boolean>;
-  };
+app: { getInfo(): Promise<Em3dRuntimeInfo> };
+window: {
+minimize(): Promise<void>;
+maximize(): Promise<void>;
+unmaximize(): Promise<void>;
+toggleMaximize(): Promise<void>;
+close(): Promise<void>;
+isMaximized(): Promise<boolean>;
+onCloseRequest(handler: () => void): () => void; // 主进程请求关闭时回调
+confirmClose(): Promise<void>; // 确认可以关闭
+};
+project: {
+openDialog(): Promise<{ canceled: boolean; filePath: string | null }>;
+saveDialog(defaultName: string): Promise<{ canceled: boolean; filePath: string | null }>;
+readFile(filePath: string): Promise<{ ok: boolean; content?: string; error?: string }>;
+writeFile(filePath: string, content: string): Promise<{ ok: boolean; error?: string }>;
+listRecent(): Promise<RecentProject[]>;
+addRecent(entry: RecentProject): Promise<RecentProject[]>;
+clearRecent(): Promise<RecentProject[]>;
+writeAutosave(content: string, meta: AutosaveMeta): Promise<{ ok: boolean; error?: string }>;
+readAutosave(): Promise<{ ok: boolean; available: boolean; content?: string; meta?: AutosaveMeta }>;
+clearAutosave(projectId: string): Promise<{ ok: boolean }>;
+confirmUnsavedChanges(projectName: string): Promise<'save' | 'discard' | 'cancel'>;
+};
 }
-```
+
+````
 
 渲染进程必须通过 `getDesktopBridge()` 获取桥接对象，并在桥接缺失时优雅降级
 （例如浏览器中直接打开页面时状态栏显示「浏览器预览模式」）。
@@ -299,6 +315,13 @@ interface Em3dBridge {
 | `window:minimize` / `window:maximize` / `window:unmaximize` / `window:toggle-maximize` | 渲染 → 主 | 窗口控制                        |
 | `window:close`                                                                         | 渲染 → 主 | 关闭窗口（菜单「文件 → 退出」） |
 | `window:is-maximized`                                                                  | 渲染 → 主 | 查询窗口最大化状态              |
+| `app:request-close`                                                                   | 主 → 渲染 | 请求渲染进程确认未保存的修改      |
+| `app:confirm-close`                                                                   | 渲染 → 主 | 确认可以关闭窗口                |
+| `project:open-dialog` / `project:save-dialog`                                        | 渲染 → 主 | 打开 / 保存文件对话框            |
+| `project:read-file` / `project:write-file`                                           | 渲染 → 主 | 读取 / 原子写入工程文件          |
+| `project:list-recent` / `project:add-recent` / `project:clear-recent`              | 渲染 → 主 | 最近工程列表                    |
+| `project:write-autosave` / `project:read-autosave` / `project:clear-autosave`      | 渲染 → 主 | 自动保存副本                    |
+| `project:confirm-unsaved`                                                             | 渲染 → 主 | 未保存更改确认框                |
 
 ## 9. 快捷键调度
 
@@ -308,7 +331,7 @@ interface Em3dBridge {
 describeShortcut(event): string;        // 键盘事件 -> 'Ctrl+N'
 canonicalizeShortcut(parts): string;   // 修饰键按固定顺序规范化
 findCommandByShortcut(shortcut): CommandDefinition | undefined;
-```
+````
 
 调度规则：
 
@@ -318,3 +341,84 @@ findCommandByShortcut(shortcut): CommandDefinition | undefined;
   提示 4 秒后自动回到「就绪」，状态点同时变为警告色。
 - 输入框、文本域、下拉框与可编辑区域内的按键不触发全局快捷键。
 - 对话框打开期间忽略全局快捷键，避免与对话框交互冲突。
+
+## 10. 工程文件核心模块（阶段 5）
+
+文件：`src/core/project/`（纯函数，可独立单测）
+
+```ts
+// schema.ts
+PROJECT_FILE_SCHEMA_VERSION;   // '1.0'
+LEGACY_FLAT_SCHEMA_VERSION;    // '0.9'
+PROJECT_FILE_EXTENSION;        // '.em3d'
+
+// serializer.ts
+serializeProjectFile(document, options?): string;   // 文档 → 文件文本（深拷贝）
+parseProjectJson(raw): { ok: true; value } | { ok: false; errors: string[] };
+suggestFileName(projectName): string;               // 推导默认文件名并补齐扩展名
+
+// validator.ts
+validateProjectFile(value): { ok: boolean; errors: string[]; warnings: string[] };
+
+// migrations.ts
+compareVersions(left, right): number;
+detectSchemaVersion(value): string | null;
+migrateProjectFile(value): { ok: boolean; errors: string[]; applied: string[]; file?: Em3dFile };
+
+// index.ts
+loadProjectFile(raw): ProjectLoadResult;            // 解析 → 迁移 → 校验
+```
+
+- `loadProjectFile` 是打开工程的唯一流程，任一环节失败都不会返回文档，
+  调用方必须保持当前工程不变。
+- `serializeProjectFile` 输出深拷贝：保存过程中继续修改文档不会影响已生成的文件内容。
+
+## 11. 工程持久化应用服务（阶段 5）
+
+文件：`src/modules/project/projectService.ts`
+
+```ts
+interface ProjectOperationResult {
+  ok: boolean;
+  errors: string[];
+  message?: string;   // 成功或取消时的提示文案
+}
+
+type UnsavedOutcome = 'proceed' | 'cancel';
+
+projectService.hasFilePath(): boolean;
+projectService.newProject(name?): ProjectOperationResult;
+projectService.save(): Promise<ProjectOperationResult>;
+projectService.saveAs(): Promise<ProjectOperationResult>;
+projectService.writeTo(filePath): Promise<ProjectOperationResult>;
+projectService.open(): Promise<ProjectOperationResult>;
+projectService.openPath(filePath): Promise<ProjectOperationResult>;
+projectService.loadContent(raw, filePath | null): ProjectOperationResult;
+projectService.refreshRecent(): Promise<void>;
+projectService.registerRecent(filePath, name): Promise<void>;
+projectService.clearRecent(): Promise<void>;
+projectService.autosave(): Promise<ProjectOperationResult>;
+projectService.checkRecovery(): Promise<RecoveryCandidate | null>;
+projectService.restoreRecovery(candidate): ProjectOperationResult;
+projectService.discardRecovery(candidate): Promise<void>;
+projectService.confirmUnsavedChanges(): Promise<UnsavedOutcome>;
+```
+
+- 界面层读写工程文件的唯一入口；不直接调用 IPC，也不直接改文档结构。
+- `save()` 在工程从未保存过时自动转入 `saveAs()`。
+- `writeTo` 写入成功后清除未保存标记、登记最近工程并清理自动保存副本；
+  写入失败时旧文件保持完整，文档状态不变。
+- `confirmUnsavedChanges` 在用户选择「保存」但保存失败（或取消保存对话框）时
+  一律返回 `cancel`，绝不丢弃数据。
+
+## 12. 文档状态扩展（阶段 5）
+
+文件：`src/stores/documentStore.ts`
+
+| 字段 / 方法                    | 说明                                          |
+| ------------------------------ | --------------------------------------------- |
+| `currentFilePath`              | 当前工程对应的磁盘文件路径，未保存过时为 null |
+| `markDirty()`                  | 标记工程存在未保存修改                        |
+| `markSaved(filePath)`          | 记录保存路径并清除未保存标记                  |
+| `loadDocument(document, path)` | 用磁盘内容整体替换当前工程，并清空选中状态    |
+| `resetDocument(name)`          | 重置为空工程，同时清空文件路径                |

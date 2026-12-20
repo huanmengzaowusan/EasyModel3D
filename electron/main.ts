@@ -1,6 +1,7 @@
 import { BrowserWindow, Menu, app, shell } from 'electron';
 import path from 'node:path';
 import { registerIpcHandlers } from './ipc';
+import { isCloseConfirmed, requestCloseConfirmation } from './ipc/windowClose';
 
 const DEV_SERVER_URL = process.env.VITE_DEV_SERVER_URL;
 
@@ -39,6 +40,15 @@ function createWindow(): void {
     if (!allowed) {
       event.preventDefault();
     }
+  });
+
+  // 工程有未保存修改时，关闭请求交由渲染进程确认后再放行。
+  mainWindow.on('close', (event) => {
+    if (isCloseConfirmed()) {
+      return;
+    }
+    event.preventDefault();
+    requestCloseConfirmation(() => mainWindow);
   });
 
   if (DEV_SERVER_URL) {

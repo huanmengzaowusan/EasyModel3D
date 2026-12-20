@@ -16,6 +16,37 @@ const em3dApi = {
     toggleMaximize: () => ipcRenderer.invoke(IPC_CHANNELS.windowToggleMaximize),
     close: () => ipcRenderer.invoke(IPC_CHANNELS.windowClose),
     isMaximized: () => ipcRenderer.invoke(IPC_CHANNELS.windowIsMaximized),
+    /** 主进程请求关闭窗口时回调渲染进程，返回取消订阅函数。 */
+    onCloseRequest: (handler: () => void) => {
+      const listener = (): void => handler();
+      ipcRenderer.on(IPC_CHANNELS.appRequestClose, listener);
+      return () => {
+        ipcRenderer.removeListener(IPC_CHANNELS.appRequestClose, listener);
+      };
+    },
+    /** 渲染进程确认可以关闭（已完成保存或用户选择放弃）。 */
+    confirmClose: () => ipcRenderer.invoke(IPC_CHANNELS.appConfirmClose),
+  },
+  project: {
+    openDialog: () => ipcRenderer.invoke(IPC_CHANNELS.projectOpenDialog),
+    saveDialog: (defaultName: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.projectSaveDialog, defaultName),
+    readFile: (filePath: string) => ipcRenderer.invoke(IPC_CHANNELS.projectReadFile, filePath),
+    writeFile: (filePath: string, content: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.projectWriteFile, filePath, content),
+    listRecent: () => ipcRenderer.invoke(IPC_CHANNELS.projectListRecent),
+    addRecent: (entry: { path: string; name: string; openedAt: string }) =>
+      ipcRenderer.invoke(IPC_CHANNELS.projectAddRecent, entry),
+    clearRecent: () => ipcRenderer.invoke(IPC_CHANNELS.projectClearRecent),
+    writeAutosave: (
+      content: string,
+      meta: { projectId: string; projectName: string; filePath: string | null },
+    ) => ipcRenderer.invoke(IPC_CHANNELS.projectWriteAutosave, content, meta),
+    readAutosave: () => ipcRenderer.invoke(IPC_CHANNELS.projectReadAutosave),
+    clearAutosave: (projectId: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.projectClearAutosave, projectId),
+    confirmUnsavedChanges: (projectName: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.projectConfirmUnsaved, projectName),
   },
 } as const;
 

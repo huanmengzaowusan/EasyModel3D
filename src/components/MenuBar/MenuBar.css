@@ -120,3 +120,28 @@
   margin: var(--em-space-1) var(--em-space-2);
   background: var(--em-color-border);
 }
+
+.em-menu__recent {
+  display: flex;
+  flex-direction: column;
+  padding: var(--em-space-1) 0;
+}
+
+.em-menu__recent-title {
+  padding: var(--em-space-1) var(--em-space-2);
+  color: var(--em-color-text-faint);
+  font-size: var(--em-font-size-xs);
+  letter-spacing: 0.3px;
+}
+
+.em-menu__recent-empty {
+  padding: 0 var(--em-space-2);
+  color: var(--em-color-text-faint);
+  font-size: var(--em-font-size-xs);
+}
+
+.em-menu__recent-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

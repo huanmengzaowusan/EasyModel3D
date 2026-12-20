@@ -1,0 +1,146 @@
+{
+  "phase": "保存与校验",
+  "consoleErrors": [],
+  "recoveryDismissed": false,
+  "widthSet": true,
+  "beforeSave": {
+    "treeLabels": [
+      "实体",
+      "长方体 1",
+      "圆柱体 1",
+      "草图",
+      "特征",
+      "网格"
+    ],
+    "objectCount": "2 个对象",
+    "width": null,
+    "status": "状态：已创建圆柱体：圆柱体 1",
+    "fileLabel": "文件：未保存 *",
+    "hud": "绘制 16 · 三角面 404 · 距离 499.1 mm",
+    "title": "未命名工程 * - EasyModel 3D"
+  },
+  "screenshotBeforeSave": "E:\\工业软件\\Al项目\\简易建模工具\\EasyModel3D\\screenshots\\phase5-before-save.png",
+  "afterSave": {
+    "treeLabels": [
+      "实体",
+      "长方体 1",
+      "圆柱体 1",
+      "草图",
+      "特征",
+      "网格"
+    ],
+    "objectCount": "2 个对象",
+    "width": null,
+    "status": "状态：已保存到 C:\\Users\\22624\\AppData\\Local\\Temp\\em3d-verify-xLCnHb\\DemoPart.em3d",
+    "fileLabel": "文件：DemoPart.em3d",
+    "hud": "绘制 16 · 三角面 404 · 距离 499.1 mm",
+    "title": "未命名工程 - EasyModel 3D"
+  },
+  "screenshotAfterSave": "E:\\工业软件\\Al项目\\简易建模工具\\EasyModel3D\\screenshots\\phase5-saved.png",
+  "savedFile": {
+    "path": "C:\\Users\\22624\\AppData\\Local\\Temp\\em3d-verify-xLCnHb\\DemoPart.em3d",
+    "bytes": 1510,
+    "schemaVersion": "1.0",
+    "format": "em3d",
+    "projectName": "未命名工程",
+    "objectCount": 2,
+    "objectIds": [
+      "body-101aeb9b",
+      "body-7ac4da50"
+    ],
+    "boxWidth": 300
+  },
+  "recentProjects": [
+    "未命名工程"
+  ],
+  "autosave": {
+    "manualFileUnchanged": true,
+    "manualFileMtimeUnchanged": true,
+    "autosaveDir": "C:\\Users\\22624\\AppData\\Roaming\\Electron\\autosave",
+    "autosaveFiles": [
+      "index.json",
+      "verify-autosave.em3d"
+    ]
+  },
+  "afterBrokenOpen": {
+    "treeLabels": [
+      "实体",
+      "长方体 1",
+      "圆柱体 1",
+      "草图",
+      "特征",
+      "网格"
+    ],
+    "objectCount": "2 个对象",
+    "width": null,
+    "status": "状态：工程文件不是合法的 JSON：Expected property name or '}' in JSON at position 2 (line 1 column 3)",
+    "fileLabel": "文件：DemoPart.em3d",
+    "hud": "绘制 16 · 三角面 404 · 距离 499.1 mm",
+    "title": "未命名工程 - EasyModel 3D"
+  },
+  "screenshotBroken": "E:\\工业软件\\Al项目\\简易建模工具\\EasyModel3D\\screenshots\\phase5-broken-file.png",
+  "closeConfirm": {
+    "messageBoxCalls": 1,
+    "messages": [
+      "工程「未命名工程」有未保存的更改。"
+    ],
+    "windowClosed": true
+  },
+  "reopen": {
+    "phase": "重新打开工程",
+    "consoleErrors": [],
+    "recoveryDismissed": false,
+    "beforeOpen": {
+      "treeLabels": [
+        "实体",
+        "草图",
+        "特征",
+        "网格"
+      ],
+      "objectCount": "0 个对象",
+      "width": null,
+      "status": "状态：就绪",
+      "fileLabel": "文件：未保存",
+      "hud": "绘制 2 · 三角面 0 · 距离 316.9 mm",
+      "title": "未命名工程 - EasyModel 3D"
+    },
+    "afterOpen": {
+      "treeLabels": [
+        "实体",
+        "长方体 1",
+        "圆柱体 1",
+        "草图",
+        "特征",
+        "网格"
+      ],
+      "objectCount": "2 个对象",
+      "width": null,
+      "status": "状态：已载入工程「未命名工程」",
+      "fileLabel": "文件：DemoPart.em3d",
+      "hud": "绘制 4 · 三角面 204 · 距离 617.6 mm",
+      "title": "未命名工程 - EasyModel 3D"
+    },
+    "afterSelect": {
+      "treeLabels": [
+        "实体",
+        "长方体 1",
+        "圆柱体 1",
+        "草图",
+        "特征",
+        "网格"
+      ],
+      "objectCount": "2 个对象",
+      "width": "300",
+      "status": "状态：已载入工程「未命名工程」",
+      "fileLabel": "文件：DemoPart.em3d",
+      "hud": "绘制 17 · 三角面 428 · 距离 617.6 mm",
+      "title": "未命名工程 - EasyModel 3D"
+    },
+    "screenshot": "E:\\工业软件\\Al项目\\简易建模工具\\EasyModel3D\\screenshots\\phase5-reopened.png",
+    "consoleMessages": [],
+    "ok": true
+  },
+  "reopenExitCode": 0,
+  "consoleMessages": [],
+  "ok": true
+}

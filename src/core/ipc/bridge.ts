@@ -22,3 +22,17 @@ export async function fetchRuntimeInfo(): Promise<Em3dRuntimeInfo | null> {
     return null;
   }
 }
+
+/**
+ * 工程文件桥接。
+ *
+ * 浏览器预览模式（直接用 Vite 打开页面）没有预加载脚本，
+ * 此时返回 null，调用方必须给出明确提示而不是静默失败。
+ */
+export function getProjectBridge(): Em3dBridge['project'] | null {
+  const bridge = getDesktopBridge();
+  if (!bridge || !bridge.project) {
+    return null;
+  }
+  return bridge.project;
+}
