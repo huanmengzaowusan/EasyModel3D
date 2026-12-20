@@ -1,0 +1,103 @@
+import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
+
+export type ThemeMode = 'dark' | 'light';
+
+export type ActiveTool = 'select' | 'sketch' | 'extrude' | 'cut';
+
+export const PANEL_MIN_WIDTH = 200;
+export const PANEL_MAX_WIDTH = 520;
+export const DEFAULT_TREE_WIDTH = 260;
+export const DEFAULT_PROPERTIES_WIDTH = 288;
+
+/** localStorage 在部分加载方式下可能不可用，失败时降级为不持久化。 */
+const safeStorage = {
+  getItem: (name: string): string | null => {
+    try {
+      return window.localStorage.getItem(name);
+    } catch {
+      return null;
+    }
+  },
+  setItem: (name: string, value: string): void => {
+    try {
+      window.localStorage.setItem(name, value);
+    } catch {
+      /* 忽略：存储不可用时仅影响布局持久化 */
+    }
+  },
+  removeItem: (name: string): void => {
+    try {
+      window.localStorage.removeItem(name);
+    } catch {
+      /* 忽略 */
+    }
+  },
+};
+
+function clampWidth(width: number): number {
+  if (!Number.isFinite(width)) {
+    return PANEL_MIN_WIDTH;
+  }
+  return Math.min(PANEL_MAX_WIDTH, Math.max(PANEL_MIN_WIDTH, Math.round(width)));
+}
+
+export interface UiState {
+  treeVisible: boolean;
+  propertiesVisible: boolean;
+  treeWidth: number;
+  propertiesWidth: number;
+  activeTool: ActiveTool;
+  theme: ThemeMode;
+  statusMessage: string;
+  toggleTree: () => void;
+  toggleProperties: () => void;
+  resetLayout: () => void;
+  setTreeWidth: (width: number) => void;
+  setPropertiesWidth: (width: number) => void;
+  setActiveTool: (tool: ActiveTool) => void;
+  setTheme: (theme: ThemeMode) => void;
+  toggleTheme: () => void;
+  setStatusMessage: (message: string) => void;
+}
+
+export const useUiStore = create<UiState>()(
+  persist(
+    (set) => ({
+      treeVisible: true,
+      propertiesVisible: true,
+      treeWidth: DEFAULT_TREE_WIDTH,
+      propertiesWidth: DEFAULT_PROPERTIES_WIDTH,
+      activeTool: 'select',
+      theme: 'dark',
+      statusMessage: '就绪',
+      toggleTree: () => set((state) => ({ treeVisible: !state.treeVisible })),
+      toggleProperties: () => set((state) => ({ propertiesVisible: !state.propertiesVisible })),
+      resetLayout: () =>
+        set({
+          treeVisible: true,
+          propertiesVisible: true,
+          treeWidth: DEFAULT_TREE_WIDTH,
+          propertiesWidth: DEFAULT_PROPERTIES_WIDTH,
+          activeTool: 'select',
+        }),
+      setTreeWidth: (width) => set({ treeWidth: clampWidth(width) }),
+      setPropertiesWidth: (width) => set({ propertiesWidth: clampWidth(width) }),
+      setActiveTool: (tool) => set({ activeTool: tool }),
+      setTheme: (theme) => set({ theme }),
+      toggleTheme: () => set((state) => ({ theme: state.theme === 'dark' ? 'light' : 'dark' })),
+      setStatusMessage: (message) => set({ statusMessage: message }),
+    }),
+    {
+      name: 'em3d.ui-layout',
+      storage: createJSONStorage(() => safeStorage),
+      partialize: (state) => ({
+        treeVisible: state.treeVisible,
+        propertiesVisible: state.propertiesVisible,
+        treeWidth: state.treeWidth,
+        propertiesWidth: state.propertiesWidth,
+        theme: state.theme,
+      }),
+    },
+  ),
+);

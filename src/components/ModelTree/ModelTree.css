@@ -1,0 +1,79 @@
+.em-tree {
+  list-style: none;
+  margin: 0;
+  padding: var(--em-space-1) 0;
+  font-size: var(--em-font-size-sm);
+}
+
+.em-tree__group {
+  list-style: none;
+  margin: 0;
+  padding-left: var(--em-space-3);
+  border-left: 1px solid var(--em-color-border);
+  margin-left: 10px;
+}
+
+.em-tree__node {
+  display: flex;
+  align-items: center;
+  gap: var(--em-space-1);
+  width: 100%;
+  height: 24px;
+  padding: 0 var(--em-space-2);
+  border: none;
+  border-radius: var(--em-radius-sm);
+  background: transparent;
+  color: var(--em-color-text);
+  text-align: left;
+}
+
+.em-tree__node--button {
+  cursor: pointer;
+}
+
+.em-tree__node--button:hover {
+  background: var(--em-color-hover-bg);
+}
+
+.em-tree__node--root {
+  font-weight: var(--em-font-weight-medium);
+}
+
+.em-tree__node--selected {
+  background: var(--em-color-accent-soft);
+  color: var(--em-color-accent);
+}
+
+.em-tree__icon {
+  flex: 0 0 auto;
+  color: var(--em-color-text-muted);
+}
+
+.em-tree__chevron {
+  flex: 0 0 auto;
+  color: var(--em-color-text-faint);
+}
+
+.em-tree__label {
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.em-tree__count {
+  flex: 0 0 auto;
+  min-width: 18px;
+  padding: 0 4px;
+  border-radius: var(--em-radius-sm);
+  background: var(--em-color-hover-bg);
+  color: var(--em-color-text-faint);
+  font-size: var(--em-font-size-xs);
+  text-align: center;
+}
+
+.em-tree__placeholder {
+  padding: 2px var(--em-space-2);
+  color: var(--em-color-text-faint);
+  font-size: var(--em-font-size-xs);
+}

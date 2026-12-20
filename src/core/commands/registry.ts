@@ -1,0 +1,191 @@
+/**
+ * 命令注册表：UI 中所有可触发动作的唯一来源。
+ *
+ * status = 'planned' 的命令表示当前阶段尚未实现，
+ * 界面必须显式禁用并标注「未实现」，不得伪装成可用功能。
+ */
+
+export type CommandStatus = 'implemented' | 'planned';
+
+export interface CommandDefinition {
+  id: string;
+  label: string;
+  shortcut?: string;
+  status: CommandStatus;
+  /** 计划实现阶段，界面据此说明该功能何时可用。 */
+  phase: string;
+  description: string;
+}
+
+function defineCommand(
+  id: string,
+  label: string,
+  status: CommandStatus,
+  phase: string,
+  description: string,
+  shortcut?: string,
+): CommandDefinition {
+  return { id, label, status, phase, description, shortcut };
+}
+
+export const COMMANDS = {
+  'file.new': defineCommand(
+    'file.new',
+    '新建工程',
+    'planned',
+    '阶段 5',
+    '创建空白工程文档',
+    'Ctrl+N',
+  ),
+  'file.open': defineCommand(
+    'file.open',
+    '打开工程',
+    'planned',
+    '阶段 5',
+    '从 .em3d 文件载入工程',
+    'Ctrl+O',
+  ),
+  'file.save': defineCommand(
+    'file.save',
+    '保存工程',
+    'planned',
+    '阶段 5',
+    '保存当前工程到磁盘',
+    'Ctrl+S',
+  ),
+  'file.saveAs': defineCommand('file.saveAs', '另存为', 'planned', '阶段 5', '以新文件名保存工程'),
+  'file.exit': defineCommand('file.exit', '退出', 'implemented', '阶段 1', '关闭应用程序窗口'),
+  'edit.undo': defineCommand(
+    'edit.undo',
+    '撤销',
+    'planned',
+    '阶段 6',
+    '撤销上一步建模操作',
+    'Ctrl+Z',
+  ),
+  'edit.redo': defineCommand(
+    'edit.redo',
+    '重做',
+    'planned',
+    '阶段 6',
+    '重做被撤销的操作',
+    'Ctrl+Y',
+  ),
+  'edit.delete': defineCommand(
+    'edit.delete',
+    '删除对象',
+    'planned',
+    '阶段 4',
+    '删除当前选中的模型对象',
+    'Delete',
+  ),
+  'edit.duplicate': defineCommand(
+    'edit.duplicate',
+    '复制对象',
+    'planned',
+    '阶段 4',
+    '复制当前选中的模型对象',
+  ),
+  'view.toggleTree': defineCommand(
+    'view.toggleTree',
+    '显示/隐藏模型树',
+    'implemented',
+    '阶段 1',
+    '切换左侧模型树面板',
+  ),
+  'view.toggleProperties': defineCommand(
+    'view.toggleProperties',
+    '显示/隐藏属性面板',
+    'implemented',
+    '阶段 1',
+    '切换右侧属性面板',
+  ),
+  'view.resetLayout': defineCommand(
+    'view.resetLayout',
+    '重置布局',
+    'implemented',
+    '阶段 1',
+    '恢复默认面板宽度与显示状态',
+  ),
+  'view.toggleTheme': defineCommand(
+    'view.toggleTheme',
+    '切换主题',
+    'implemented',
+    '阶段 1',
+    '在深色与浅色主题之间切换',
+  ),
+  'model.box': defineCommand('model.box', '长方体', 'planned', '阶段 3', '在视口中创建长方体'),
+  'model.sphere': defineCommand('model.sphere', '球体', 'planned', '阶段 3', '在视口中创建球体'),
+  'model.cylinder': defineCommand(
+    'model.cylinder',
+    '圆柱体',
+    'planned',
+    '阶段 3',
+    '在视口中创建圆柱体',
+  ),
+  'model.cone': defineCommand('model.cone', '圆锥体', 'planned', '阶段 3', '在视口中创建圆锥体'),
+  'model.sketch': defineCommand(
+    'model.sketch',
+    '草图',
+    'planned',
+    '阶段 3 / 阶段 8',
+    '进入二维草图绘制模式',
+  ),
+  'model.extrude': defineCommand(
+    'model.extrude',
+    '拉伸',
+    'planned',
+    '阶段 3 / 阶段 8',
+    '将草图拉伸为三维实体',
+  ),
+  'model.cut': defineCommand(
+    'model.cut',
+    '切除',
+    'planned',
+    '阶段 3 / 阶段 8',
+    '用草图切除已有实体',
+  ),
+  'analysis.material': defineCommand(
+    'analysis.material',
+    '材料',
+    'planned',
+    '阶段 7',
+    '分配工程材料',
+  ),
+  'analysis.mesh': defineCommand('analysis.mesh', '网格', 'planned', '阶段 9', '生成有限元网格'),
+  'analysis.solve': defineCommand('analysis.solve', '求解', 'planned', '阶段 10', '运行静力学求解'),
+  'help.shortcuts': defineCommand(
+    'help.shortcuts',
+    '键盘快捷键',
+    'implemented',
+    '阶段 1',
+    '查看当前可用的快捷键',
+  ),
+  'help.about': defineCommand(
+    'help.about',
+    '关于 EasyModel 3D',
+    'implemented',
+    '阶段 1',
+    '显示版本与运行环境信息',
+  ),
+} satisfies Record<string, CommandDefinition>;
+
+export type CommandId = keyof typeof COMMANDS;
+
+export const PLANNED_BADGE_TEXT = '未实现';
+
+export function getCommand(id: CommandId): CommandDefinition {
+  const command = COMMANDS[id];
+  if (!command) {
+    throw new Error(`未注册的命令：${id}`);
+  }
+  return command;
+}
+
+export function isCommandEnabled(id: CommandId): boolean {
+  return getCommand(id).status === 'implemented';
+}
+
+export function listCommands(): CommandDefinition[] {
+  return Object.values(COMMANDS);
+}

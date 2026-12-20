@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest';
+import {
+  COMMANDS,
+  getCommand,
+  isCommandEnabled,
+  listCommands,
+} from '../../src/core/commands/registry';
+import { MENUS } from '../../src/components/MenuBar/menuConfig';
+import { TOOLBAR_GROUPS } from '../../src/components/Toolbar/toolbarConfig';
+
+describe('命令注册表', () => {
+  it('所有命令的 id 与注册键保持一致', () => {
+    for (const command of listCommands()) {
+      expect(command.id).toBeTruthy();
+      expect(COMMANDS[command.id as keyof typeof COMMANDS]).toBeDefined();
+    }
+  });
+
+  it('查询未注册命令时抛出明确错误', () => {
+    expect(() => getCommand('not.registered' as never)).toThrow(/未注册的命令/);
+  });
+
+  it('菜单与工具栏引用的命令均已在注册表中登记', () => {
+    const ids = new Set(Object.keys(COMMANDS));
+    for (const menu of MENUS) {
+      for (const item of menu.items) {
+        if (item.type === 'command') {
+          expect(ids.has(item.commandId)).toBe(true);
+        }
+      }
+    }
+    for (const group of TOOLBAR_GROUPS) {
+      for (const item of group.items) {
+        if (item.kind === 'command') {
+          expect(ids.has(item.commandId as string)).toBe(true);
+        }
+      }
+    }
+  });
+
+  it('未实现的命令不可用，已实现的命令可用', () => {
+    expect(isCommandEnabled('file.save')).toBe(false);
+    expect(isCommandEnabled('model.box')).toBe(false);
+    expect(isCommandEnabled('view.toggleTree')).toBe(true);
+    expect(isCommandEnabled('help.about')).toBe(true);
+  });
+
+  it('每个未实现命令都标注了计划实现阶段', () => {
+    for (const command of listCommands()) {
+      if (command.status === 'planned') {
+        expect(command.phase).toBeTruthy();
+      }
+    }
+  });
+});

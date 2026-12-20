@@ -1,0 +1,21 @@
+.em-resizer {
+  flex: 0 0 var(--em-resizer-width);
+  width: var(--em-resizer-width);
+  cursor: col-resize;
+  background: transparent;
+  position: relative;
+  z-index: 2;
+}
+
+.em-resizer::after {
+  content: '';
+  position: absolute;
+  inset: 0 1px;
+  background: transparent;
+  transition: background var(--em-transition-fast);
+}
+
+.em-resizer:hover::after,
+.em-resizer:focus-visible::after {
+  background: var(--em-color-accent);
+}

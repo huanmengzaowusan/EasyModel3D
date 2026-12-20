@@ -1,0 +1,36 @@
+.em-statusbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--em-space-4);
+  height: var(--em-status-bar-height);
+  padding: 0 var(--em-space-3);
+  background: var(--em-color-panel-bg);
+  border-top: 1px solid var(--em-color-border);
+  font-size: var(--em-font-size-xs);
+  color: var(--em-color-text-muted);
+}
+
+.em-statusbar__group {
+  display: flex;
+  align-items: center;
+  gap: var(--em-space-3);
+  min-width: 0;
+}
+
+.em-statusbar__group--end {
+  justify-content: flex-end;
+}
+
+.em-statusbar__item {
+  white-space: nowrap;
+}
+
+.em-statusbar__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--em-color-success);
+  flex: 0 0 auto;
+}

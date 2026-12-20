@@ -1,0 +1,168 @@
+/* 基础样式与通用原子类 */
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: var(--em-font-family-ui);
+  font-size: var(--em-font-size-md);
+  line-height: var(--em-line-height);
+  color: var(--em-color-text);
+  background: var(--em-color-app-bg);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  user-select: none;
+}
+
+button {
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--em-color-accent);
+  outline-offset: 1px;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--em-color-border);
+  border-radius: var(--em-radius-pill);
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--em-color-border-strong);
+  background-clip: content-box;
+}
+
+.em-scrollbar {
+  overflow: auto;
+  scrollbar-width: thin;
+}
+
+.em-muted {
+  color: var(--em-color-text-muted);
+}
+
+.em-mono {
+  font-family: var(--em-font-family-mono);
+}
+
+.em-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 6px;
+  height: 16px;
+  border-radius: var(--em-radius-sm);
+  font-size: var(--em-font-size-xs);
+  line-height: 1;
+  color: var(--em-color-text-faint);
+  background: var(--em-color-hover-bg);
+  border: 1px solid var(--em-color-border);
+  white-space: nowrap;
+}
+
+.em-empty-hint {
+  padding: var(--em-space-4);
+  color: var(--em-color-text-faint);
+  font-size: var(--em-font-size-sm);
+  text-align: center;
+  line-height: 1.7;
+}
+
+.em-button {
+  height: 28px;
+  padding: 0 var(--em-space-4);
+  border: 1px solid var(--em-color-border-strong);
+  border-radius: var(--em-radius-sm);
+  background: var(--em-color-elevated-bg);
+  color: var(--em-color-text);
+  font-size: var(--em-font-size-sm);
+  cursor: pointer;
+}
+
+.em-button:hover {
+  background: var(--em-color-hover-bg);
+}
+
+.em-button--primary {
+  background: var(--em-color-accent);
+  border-color: var(--em-color-accent);
+  color: #ffffff;
+}
+
+.em-button--primary:hover {
+  background: var(--em-color-accent-hover);
+}
+
+.em-about__lead {
+  margin: 0 0 var(--em-space-4);
+  line-height: 1.8;
+}
+
+.em-about__list {
+  margin: 0 0 var(--em-space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--em-space-2);
+}
+
+.em-about__row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--em-space-4);
+}
+
+.em-about__row dt {
+  color: var(--em-color-text-muted);
+}
+
+.em-about__row dd {
+  margin: 0;
+}
+
+.em-about__note {
+  margin: 0;
+  padding: var(--em-space-3);
+  border-radius: var(--em-radius-sm);
+  background: var(--em-color-panel-alt-bg);
+  color: var(--em-color-text-muted);
+  line-height: 1.7;
+}
+
+.em-shortcuts {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--em-font-size-sm);
+}
+
+.em-shortcuts th,
+.em-shortcuts td {
+  text-align: left;
+  padding: var(--em-space-2);
+  border-bottom: 1px solid var(--em-color-border);
+}
+
+.em-shortcuts th {
+  color: var(--em-color-text-faint);
+  font-weight: var(--em-font-weight-medium);
+}

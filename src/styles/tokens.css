@@ -1,0 +1,100 @@
+/*
+ * EasyModel 3D 设计 token
+ * 所有颜色、间距、字体、尺寸、层级统一在此定义，组件不得硬编码具体色值。
+ */
+:root {
+  /* ---------- 颜色：深色主题（默认） ---------- */
+  --em-color-app-bg: #0f1015;
+  --em-color-panel-bg: #171922;
+  --em-color-panel-alt-bg: #1b1e29;
+  --em-color-elevated-bg: #222634;
+  --em-color-hover-bg: #262b3a;
+  --em-color-active-bg: #2f3547;
+  --em-color-border: #272b38;
+  --em-color-border-strong: #39405533;
+  --em-color-text: #e3e7f2;
+  --em-color-text-muted: #98a0b6;
+  --em-color-text-faint: #6b7288;
+  --em-color-accent: #4c8dff;
+  --em-color-accent-hover: #6ea1ff;
+  --em-color-accent-soft: rgba(76, 141, 255, 0.16);
+  --em-color-accent-border: rgba(76, 141, 255, 0.45);
+  --em-color-danger: #f2555a;
+  --em-color-warning: #e8a33d;
+  --em-color-success: #35c48f;
+  --em-color-overlay: rgba(6, 7, 11, 0.72);
+  --em-color-viewport-bg: #101319;
+  --em-color-viewport-grid: rgba(255, 255, 255, 0.055);
+
+  /* ---------- 间距 ---------- */
+  --em-space-1: 4px;
+  --em-space-2: 8px;
+  --em-space-3: 12px;
+  --em-space-4: 16px;
+  --em-space-5: 20px;
+  --em-space-6: 24px;
+  --em-space-8: 32px;
+
+  /* ---------- 圆角 ---------- */
+  --em-radius-sm: 3px;
+  --em-radius-md: 6px;
+  --em-radius-lg: 10px;
+  --em-radius-pill: 999px;
+
+  /* ---------- 字体 ---------- */
+  --em-font-family-ui: 'Segoe UI', 'Microsoft YaHei UI', 'Microsoft YaHei', system-ui, sans-serif;
+  --em-font-family-mono: 'Cascadia Mono', 'JetBrains Mono', Consolas, 'Courier New', monospace;
+  --em-font-size-xs: 11px;
+  --em-font-size-sm: 12px;
+  --em-font-size-md: 13px;
+  --em-font-size-lg: 15px;
+  --em-font-size-xl: 18px;
+  --em-line-height: 1.5;
+  --em-font-weight-normal: 400;
+  --em-font-weight-medium: 500;
+  --em-font-weight-semibold: 600;
+
+  /* ---------- 尺寸 ---------- */
+  --em-menu-bar-height: 30px;
+  --em-toolbar-height: 44px;
+  --em-status-bar-height: 26px;
+  --em-panel-header-height: 28px;
+  --em-panel-min-width: 200px;
+  --em-panel-max-width: 520px;
+  --em-panel-default-width: 260px;
+  --em-properties-default-width: 288px;
+  --em-resizer-width: 5px;
+
+  /* ---------- 层级 ---------- */
+  --em-z-menu: 100;
+  --em-z-dialog: 200;
+  --em-z-tooltip: 300;
+
+  /* ---------- 动效 ---------- */
+  --em-transition-fast: 120ms ease;
+  --em-transition-base: 180ms ease;
+}
+
+[data-theme='light'] {
+  --em-color-app-bg: #eef0f5;
+  --em-color-panel-bg: #f7f8fb;
+  --em-color-panel-alt-bg: #ffffff;
+  --em-color-elevated-bg: #ffffff;
+  --em-color-hover-bg: #e9ecf3;
+  --em-color-active-bg: #dde2ee;
+  --em-color-border: #d6dae4;
+  --em-color-border-strong: #c2c8d6;
+  --em-color-text: #1d2330;
+  --em-color-text-muted: #5a6377;
+  --em-color-text-faint: #8b93a5;
+  --em-color-accent: #2f6fe4;
+  --em-color-accent-hover: #1f5bc9;
+  --em-color-accent-soft: rgba(47, 111, 228, 0.12);
+  --em-color-accent-border: rgba(47, 111, 228, 0.4);
+  --em-color-danger: #d63a3f;
+  --em-color-warning: #b5781c;
+  --em-color-success: #1f9d70;
+  --em-color-overlay: rgba(28, 32, 44, 0.4);
+  --em-color-viewport-bg: #e9ecf3;
+  --em-color-viewport-grid: rgba(29, 35, 48, 0.08);
+}
