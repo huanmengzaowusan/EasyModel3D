@@ -46,6 +46,9 @@
 .em-viewport__overlay--top-right {
   top: var(--em-space-3);
   right: var(--em-space-3);
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--em-space-1);
 }
 
 .em-viewport__overlay--bottom-left {
@@ -63,6 +66,11 @@
   align-items: center;
   gap: var(--em-space-1);
   pointer-events: auto;
+}
+
+.em-viewport__actions--tools .em-viewport__action {
+  height: 22px;
+  padding: 0 6px;
 }
 
 .em-viewport__action {

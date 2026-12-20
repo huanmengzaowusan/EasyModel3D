@@ -25,10 +25,10 @@ EasyModel 3D
 
 ## 3. 状态管理
 
-| Store              | 职责                                                 | 持久化                         |
-| ------------------ | ---------------------------------------------------- | ------------------------------ |
-| `useUiStore`       | 面板显隐与宽度、当前工具、主题、状态栏文案、相机坐标 | localStorage（面板布局与主题） |
-| `useDocumentStore` | 工程文档、选中对象 ID、修改标记                      | 否（阶段 5 引入工程文件）      |
+| Store              | 职责                                                               | 持久化                         |
+| ------------------ | ------------------------------------------------------------------ | ------------------------------ |
+| `useUiStore`       | 面板显隐与宽度、当前工具、变换工具模式、主题、状态栏文案、相机坐标 | localStorage（面板布局与主题） |
+| `useDocumentStore` | 工程文档、选中对象 ID、对象属性、修改标记                          | 否（阶段 5 引入工程文件）      |
 
 界面状态与文档状态分离：UI 布局变化不会污染工程数据，工程数据变化也不会影响布局。
 
@@ -48,12 +48,12 @@ src/
 ├── main/          渲染进程入口与根组件
 ├── components/    按区域划分的界面组件，组件内自带样式文件
 ├── core/
-│   ├── types/     领域类型（文档、模型对象）
-│   ├── modeling/  建模领域逻辑（规格、名义尺寸、创建命令）
+│   ├── types/     领域类型（文档、模型对象、视口类型）
+│   ├── modeling/  建模领域逻辑（规格、名义尺寸、创建 / 参数 / 变换命令）
 │   ├── commands/  命令注册表
 │   └── ipc/       渲染进程访问桌面能力的入口
-├── engines/       计算引擎（renderer：Three.js 场景、相机、控制与资源管理；geometry：显示几何体）
-├── modules/       应用服务（viewport：视口操作门面；modeling：建模门面）
+├── engines/       计算引擎（renderer：Three.js 场景、相机、控制、拾取与资源管理；geometry：显示几何体）
+├── modules/       应用服务（viewport：视口操作门面；modeling：建模门面；selection：选择与编辑门面）
 ├── stores/        Zustand 状态
 ├── styles/        设计 token 与全局样式
 └── types/         全局类型声明（Electron 桥接契约）
@@ -113,8 +113,34 @@ useDocumentStore.document.objects  ← 唯一数据源
 
 详细决策见 [ADR-0005](decisions/ADR-0005-基础几何体建模与视口同步机制.md)。
 
-## 9. 后续阶段规划
+## 10. 选择与变换分层（阶段 4）
 
-- 阶段 4：视口拾取选择、变换工具与属性面板参数编辑，写入仍走文档 → 视口自动同步。
+```text
+三维视口指针事件
+        ↓
+ViewportEngine（射线拾取 / TransformControls，引擎层）
+        ↓  onPick / onTransformChange 回调
+selectionService（应用服务：选择、改参数、改变换、删除）
+        ↓
+updateParametersCommand / updateTransformCommand（领域命令，纯函数）
+        ↓
+useDocumentStore.document.objects  ← 唯一数据源
+        ↓
+模型树 / 属性面板            视口组件
+                                ↓
+                    ViewportEngine.syncModel() → ModelLayer
+```
+
+- 引擎只翻译用户操作为语义，不直接写文档；文档写入一律经 `selectionService`。
+- 选中 / 悬停高亮只改材质配色，不改变任何几何数据。
+- 变换手柄拖动通过 `onTransformChange` 回调回写文档，
+  文档变化再经 `syncModel` 同步回显示网格，单向闭合无回环。
+- 属性面板的数值输入先在本地编辑，失焦或回车时提交，非法值被拒绝并回退。
+
+详细决策见 [ADR-0006](decisions/ADR-0006-选择拾取与变换编辑机制.md)。
+
+## 11. 后续阶段规划
+
 - 阶段 5：`src/modules/project` 提供工程序列化与文件读写。
+- 阶段 6：建立 Command 接口与撤销 / 重做历史栈，届时本阶段的编辑才可回退。
 - 阶段 8：所有几何内核调用经 `GeometryKernelAdapter`，UI 组件不得直连内核 API。

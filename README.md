@@ -3,10 +3,10 @@
 面向初学者、学生与工程学习者的轻量级三维 CAD/CAE 建模软件。
 项目按阶段推进：先完成可验证的三维建模 MVP，再逐步引入参数化 CAD 与 CAE。
 
-> 当前版本：**v0.3.0 — 阶段 3：基础几何体创建**。
-> 本阶段交付可用的建模入口：工具栏可创建长方体、球体、圆柱体与圆锥体，
-> 创建结果同步写入工程文档、模型树与三维视口，并提供对象显隐与参数查看。
-> 视口拾取、变换与属性编辑将在阶段 4 实现。
+> 当前版本：**v0.4.0 — 阶段 4：选择、变换和属性编辑**。
+> 本阶段补齐最基本的建模交互闭环：三维视口中可直接拾取模型、拖动变换手柄，
+> 属性面板可编辑名称、尺寸、位置、旋转与缩放，并支持删除与复制对象。
+> 工程保存与打开将在阶段 5 实现。
 
 ## 技术栈
 
@@ -43,20 +43,21 @@ npm start            # 生产构建后启动桌面应用
 
 ## 常用命令
 
-| 命令                       | 作用                                         |
-| -------------------------- | -------------------------------------------- |
-| `npm run dev`              | 开发模式启动（渲染进程热更新 + Electron）    |
-| `npm run build`            | 生产构建（渲染进程 + 主进程）                |
-| `npm start`                | 构建并启动桌面应用                           |
-| `npm run typecheck`        | 三套 tsconfig 的类型检查                     |
-| `npm run lint`             | ESLint 检查                                  |
-| `npm run format`           | Prettier 格式化                              |
-| `npm test`                 | 运行 Vitest 测试                             |
-| `npm run test:coverage`    | 测试覆盖率报告                               |
-| `npm run verify`           | lint + typecheck + test + build 一体化校验   |
-| `npm run capture`          | 构建并截取界面截图到 `screenshots/`          |
-| `npm run capture:viewport` | 构建并执行视口实机验证（交互 + 截图 + 报告） |
-| `npm run capture:modeling` | 构建并执行建模实机验证（创建 + 截图 + 报告） |
+| 命令                        | 作用                                                |
+| --------------------------- | --------------------------------------------------- |
+| `npm run dev`               | 开发模式启动（渲染进程热更新 + Electron）           |
+| `npm run build`             | 生产构建（渲染进程 + 主进程）                       |
+| `npm start`                 | 构建并启动桌面应用                                  |
+| `npm run typecheck`         | 三套 tsconfig 的类型检查                            |
+| `npm run lint`              | ESLint 检查                                         |
+| `npm run format`            | Prettier 格式化                                     |
+| `npm test`                  | 运行 Vitest 测试                                    |
+| `npm run test:coverage`     | 测试覆盖率报告                                      |
+| `npm run verify`            | lint + typecheck + test + build 一体化校验          |
+| `npm run capture`           | 构建并截取界面截图到 `screenshots/`                 |
+| `npm run capture:viewport`  | 构建并执行视口实机验证（交互 + 截图 + 报告）        |
+| `npm run capture:modeling`  | 构建并执行建模实机验证（创建 + 截图 + 报告）        |
+| `npm run capture:selection` | 构建并执行选择实机验证（拾取 + 编辑 + 截图 + 报告） |
 
 ## 目录结构
 
@@ -70,10 +71,11 @@ EasyModel3D/
 │   ├── main/                  # 渲染进程入口（App、main.tsx）
 │   ├── components/            # 界面组件（MenuBar/Toolbar/ModelTree/Viewport/...）
 │   ├── core/                  # 领域类型、建模领域逻辑与命令注册表
-│   ├── engines/renderer/      # Three.js 渲染引擎（场景、相机、控制、模型图层、资源释放）
+│   ├── engines/renderer/      # Three.js 渲染引擎（场景、相机、控制、拾取、模型图层、资源释放）
 │   ├── engines/geometry/      # 显示用几何体构建（Three.js 适配层）
 │   ├── modules/viewport/      # 视口应用服务
 │   ├── modules/modeling/      # 建模应用服务
+│   ├── modules/selection/     # 选择与编辑应用服务
 │   ├── stores/                # Zustand 状态（界面状态、文档状态）
 │   ├── styles/                # 设计 token 与全局样式
 │   └── types/                 # 渲染进程类型声明
@@ -100,6 +102,12 @@ EasyModel3D/
   `ProjectDocument`，界面层不直接操作 Three.js 场景。
 - 参数校验与唯一 ID：参数非法或 ID 重复时创建失败并给出明确提示，不产生无效模型。
 - 模型树显示真实对象并提供逐个显隐开关；属性面板显示对象类型、几何参数与变换信息。
+- 视口拾取选择：左键点击模型即可选中（拖动仍为旋转视角），点击空白处清除选择。
+- 选中与悬停高亮：选中对象使用高亮配色，模型树同步标记选中节点。
+- 变换工具：视口右上角「移动 / 旋转 / 缩放」切换 TransformControls 手柄，
+  拖动结果实时写回工程文档，非法值自动夹取到合法区间。
+- 属性编辑：属性面板可直接修改名称、尺寸、位置、旋转与缩放，非法输入被拒绝并提示。
+- 编辑命令：删除对象（Delete）、复制对象、清除选择（Esc），工具栏与「编辑」菜单均可触发。
 - 对象自动排布：新对象落在网格平面上并沿 +X 依次排开，避免多个对象重叠。
 - 轨道控制：左键旋转、中键 / 右键平移、滚轮缩放，带阻尼。
 - 视图操作：重置视角（Home）、适配模型、网格与坐标轴独立开关，
@@ -115,13 +123,13 @@ EasyModel3D/
 - 已实现命令：创建长方体 / 球体 / 圆柱体 / 圆锥体、重置视角、适配模型、
   显示/隐藏网格、显示/隐藏坐标轴、显示/隐藏模型树、显示/隐藏属性面板、
   重置布局、切换主题、退出、关于、键盘快捷键。
-- 全局快捷键：F1 打开快捷键说明，Ctrl+0 重置布局，Home 重置视角；
+- 全局快捷键：F1 打开快捷键说明，Ctrl+0 重置布局，Home 重置视角，
+  Delete 删除选中对象，Esc 清除选择；
   Ctrl+N / Ctrl+O / Ctrl+S / Ctrl+Z / Ctrl+Y 已绑定，尚未实现的命令按下后在状态栏提示计划阶段，不静默失败。
 
 未实现（已在界面中明确标注）：
 
-- 视口内拾取选择、变换工具与属性参数编辑（阶段 4）
-- 新建对象时自定义尺寸输入（阶段 4 随属性编辑开放）
+- 撤销 / 重做（阶段 6）：阶段 4 的编辑与删除暂时无法回退
 - 新建 / 打开 / 保存工程（阶段 5）
 - 撤销 / 重做（阶段 6）
 - 草图 / 拉伸 / 切除（阶段 8）
@@ -135,7 +143,7 @@ EasyModel3D/
 - [模块接口约定](docs/api.md)
 - [测试计划](docs/test-plan.md)
 - [AI 协作约定](docs/ai-development-guide.md)
-- [决策记录](docs/decisions/)（含 ADR-0005 基础几何体建模与视口同步机制）
+- [决策记录](docs/decisions/)（含 ADR-0005 基础几何体建模与视口同步机制、ADR-0006 选择拾取与变换编辑机制）
 - [变更日志](CHANGELOG.md)
 
 ## 免责声明

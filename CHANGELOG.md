@@ -2,6 +2,59 @@
 
 本文件记录 EasyModel 3D 的显著变更，格式参考 Keep a Changelog。
 
+## [0.4.0] — 阶段 4：选择、变换和属性编辑
+
+### 新增
+
+- 领域层 `src/core/modeling`：
+  - `updateParametersCommand.ts`：基础几何体参数更新命令（纯函数），合并后整体校验。
+  - `updateTransformCommand.ts`：变换更新命令与 `clampTransform` 夹取函数。
+- 核心类型 `src/core/types/viewport.ts`：变换工具模式 `TransformMode`。
+- 应用服务 `src/modules/selection/selectionService.ts`：选择、清除、改参数、改变换、
+  重命名与删除的统一入口，非法输入返回明确错误且不写入文档。
+- 拾取计算 `src/engines/renderer/picking.ts`：屏幕坐标换算与射线拾取纯函数。
+- 引擎能力：`ViewportEngine` 接入 TransformControls（移动 / 旋转 / 缩放手柄）、
+  左键点击拾取、悬停高亮与选中绑定；`ModelLayer` 增加选中 / 悬停高亮与可见网格拾取集。
+- 界面：视口右上角新增「移动 / 旋转 / 缩放」变换工具按钮；
+  属性面板支持编辑名称、尺寸、位置、旋转与缩放，并提供「删除对象」按钮；
+  模型树选中节点与属性面板保持同步。
+- 命令：`edit.delete`（Delete）、`edit.duplicate`、`edit.clearSelection`（Escape）转为已实现；
+  工具栏新增「复制」「删除」按钮。
+- 脚本 `scripts/verify-selection.cjs`：Electron 离屏实机验证脚本，
+  真实拾取模型、修改属性并删除对象，输出截图与报告。
+- 文档：新增 ADR-0006（选择拾取与变换编辑机制），更新架构、需求、API 与测试计划。
+
+### 变更
+
+- `useDocumentStore` 新增 `updateObjectParameters`、`updateObjectTransform`、`setObjectName`、
+  `removeObject`；`selectObject` 对不存在的 ID 按清除处理，删除对象时同步清理选中状态。
+- `useUiStore` 新增 `transformMode`，重置布局时一并复位。
+- 视口交互提示更新为「左键点击选择 · 拖动旋转 · 中键/右键平移 · 滚轮缩放」。
+- 菜单栏按 Esc 关闭菜单时阻止默认行为，避免与「清除选择」快捷键同时触发。
+
+### 修复
+
+- 拾取与相机旋转抢占左键：位移不超过 5 px 视为点击选择，超过阈值视为拖动旋转，两者共存。
+- 变换手柄可能拖出 0 缩放：手柄回写前先夹取到合法区间，属性面板手工输入则拒绝并提示。
+- 删除对象后属性面板仍引用旧对象：删除与选择清理合并为同一次状态更新。
+- 属性面板改为可编辑输入后，既有测试断言同步更新为 `toHaveValue`，断言强度不变。
+
+### 测试
+
+- 新增 6 个测试文件、35 个用例（参数更新命令、变换更新命令、拾取、选择服务、
+  视口选择与变换、选择编辑组件流程），并更新模型图层与建模流程的既有用例。
+- 全量：27 个测试文件、137 个用例全部通过；lint、typecheck、format:check、build 全部通过。
+- 实机验证：点击空白清除选择、点击模型重新拾取、宽度 100 → 300 后适配距离由 189.1 mm
+  变为 499.1 mm（几何真实变化）、删除后绘制调用降为 2 次，`consoleErrors` 为空。
+
+### 已知限制
+
+- 撤销 / 重做尚未实现（阶段 6），本阶段的编辑与删除暂时无法回退。
+- 变换手柄拖动期间每帧回写文档，会触发一次视口组件重渲染；对象规模增大后需要节流。
+- 负缩放（镜像）、阵列与顶点级编辑仍未开放（阶段 7、阶段 8）。
+- 本阶段仍是 Three.js 三角网格近似，不是精确 B-rep 几何内核。
+- 离屏验证脚本为人工验收工具，依赖 Chromium 软件渲染，不代表真实显卡下的帧率表现。
+
 ## [0.3.0] — 阶段 3：基础几何体创建
 
 ### 新增

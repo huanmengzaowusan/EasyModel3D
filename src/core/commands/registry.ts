@@ -82,7 +82,7 @@ export const COMMANDS = {
   'edit.delete': defineCommand(
     'edit.delete',
     '删除对象',
-    'planned',
+    'implemented',
     '阶段 4',
     '删除当前选中的模型对象',
     'Delete',
@@ -90,9 +90,17 @@ export const COMMANDS = {
   'edit.duplicate': defineCommand(
     'edit.duplicate',
     '复制对象',
-    'planned',
+    'implemented',
     '阶段 4',
     '复制当前选中的模型对象',
+  ),
+  'edit.clearSelection': defineCommand(
+    'edit.clearSelection',
+    '清除选择',
+    'implemented',
+    '阶段 4',
+    '取消当前选中状态',
+    'Escape',
   ),
   'view.toggleTree': defineCommand(
     'view.toggleTree',

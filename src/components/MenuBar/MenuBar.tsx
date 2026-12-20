@@ -23,6 +23,8 @@ export function MenuBar({ onCommand }: MenuBarProps) {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setOpenMenuId(null);
+        // 阻止默认行为，避免全局快捷键同时触发「清除选择」。
+        event.preventDefault();
       }
     };
     document.addEventListener('mousedown', onPointerDown);

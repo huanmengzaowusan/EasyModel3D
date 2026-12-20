@@ -12,7 +12,12 @@ import {
   createPrimitiveCommand,
   type CreatePrimitiveInput,
 } from '../../core/modeling/createPrimitiveCommand';
-import type { PrimitiveModelObject, PrimitiveType } from '../../core/types/document';
+import { PLACEMENT_GAP, computePrimitiveExtents } from '../../core/modeling/primitiveExtents';
+import {
+  isPrimitiveObject,
+  type PrimitiveModelObject,
+  type PrimitiveType,
+} from '../../core/types/document';
 import { useDocumentStore } from '../../stores/documentStore';
 
 /** 建模操作结果。 */
@@ -72,5 +77,49 @@ export const modelingService = {
 
   createCone(): ModelingResult {
     return modelingService.createPrimitive('cone');
+  },
+
+  /**
+   * 复制一个基础几何体。
+   *
+   * 副本使用相同参数与变换，位置沿 +X 方向平移一个自身宽度加间距，
+   * 避免与原对象重叠；副本拥有新的唯一 ID 与名称，并自动选中。
+   */
+  duplicate(id: string): ModelingResult {
+    const state = useDocumentStore.getState();
+    const source = state.document.objects.find((object) => object.id === id);
+    if (!source) {
+      return fail([`对象不存在：${id}`]);
+    }
+    if (!isPrimitiveObject(source)) {
+      return fail(['暂不支持复制该类型对象']);
+    }
+
+    const half = computePrimitiveExtents(source.primitiveType, source.parameters).half;
+    const result = createPrimitiveCommand(
+      {
+        type: source.primitiveType,
+        parameters: { ...(source.parameters as unknown as Record<string, unknown>) },
+        position: [
+          source.transform.position[0] + half[0] * 2 + PLACEMENT_GAP,
+          source.transform.position[1],
+          source.transform.position[2],
+        ],
+      },
+      { existingObjects: state.document.objects },
+    );
+
+    if (!result.ok) {
+      return fail(result.errors);
+    }
+
+    try {
+      state.addObject(result.object);
+    } catch (error) {
+      return fail([error instanceof Error ? error.message : String(error)]);
+    }
+
+    state.selectObject(result.object.id);
+    return { ok: true, object: result.object, errors: [] };
   },
 };

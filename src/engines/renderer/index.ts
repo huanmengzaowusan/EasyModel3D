@@ -22,11 +22,13 @@ export {
   createScene,
 } from './sceneSetup';
 export { ModelLayer, applyTransform, createModelMaterial, createModelMesh } from './modelLayer';
+export { pickObjectId, toNormalizedPointer, type NormalizedPointer } from './picking';
 export { VIEWPORT_PALETTES, type ViewportPalette } from './theme';
 export type {
   CameraInfo,
   RendererFactory,
   RendererSurface,
+  TransformMode,
   ViewportEngineOptions,
   ViewportStats,
   ViewportThemeName,

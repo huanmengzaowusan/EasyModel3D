@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js';
 import { disposeObjectTree } from './dispose';
 import { computeFitPose, DEFAULT_VIEW_DIRECTION } from './fitCamera';
 import { ModelLayer } from './modelLayer';
+import { pickObjectId, toNormalizedPointer } from './picking';
 import {
   createAxes,
   createCamera,
@@ -13,11 +15,12 @@ import {
   DEFAULT_CAMERA_TARGET,
 } from './sceneSetup';
 import { VIEWPORT_PALETTES, type ViewportPalette } from './theme';
-import type { ModelObject } from '../../core/types/document';
+import type { ModelObject, Transform3D } from '../../core/types/document';
 import type {
   CameraInfo,
   RendererFactory,
   RendererSurface,
+  TransformMode,
   ViewportEngineOptions,
   ViewportStats,
   ViewportThemeName,
@@ -25,6 +28,12 @@ import type {
 
 const STATS_INTERVAL_MS = 500;
 const MAX_PIXEL_RATIO = 2;
+
+/** 判定「点击」而非「拖动」的最大位移平方（像素²）。 */
+const CLICK_THRESHOLD_SQUARED = 25;
+
+/** 悬停拾取的最小间隔（毫秒），避免高频射线求交。 */
+const HOVER_PICK_INTERVAL_MS = 60;
 
 /** 用真实 WebGLRenderer 实现渲染表面接口。 */
 class WebGLRendererSurface implements RendererSurface {
@@ -76,6 +85,7 @@ export const createWebGLRenderer: RendererFactory = () => {
  *
  * 职责边界：
  * - 拥有场景、相机、控制器与渲染循环的生命周期；
+ * - 负责鼠标拾取与变换手柄，把结果通过回调交给上层写入文档；
  * - 不感知 React，也不感知工程文档，只负责三维显示。
  * React 组件仅负责挂载、卸载与界面集成。
  */
@@ -93,6 +103,13 @@ export class ViewportEngine {
   private readonly container: HTMLElement;
 
   private readonly onStats: ((stats: ViewportStats) => void) | undefined;
+
+  private readonly onPick: ((objectId: string | null) => void) | undefined;
+
+  private readonly onHover: ((objectId: string | null) => void) | undefined;
+
+  private readonly onTransformChange:
+    ((objectId: string, transform: Transform3D) => void) | undefined;
 
   private controls: OrbitControls | null;
 
@@ -120,9 +137,35 @@ export class ViewportEngine {
 
   private axesVisible = true;
 
+  /** 拾取用射线投射器，悬停时复用。 */
+  private readonly raycaster = new THREE.Raycaster();
+
+  /** 指针按下位置，用于区分点击与拖动。 */
+  private pointerDownAt: { x: number; y: number; button: number } | null = null;
+
+  /** 变换手柄控制器。 */
+  private transformControls: TransformControls | null = null;
+
+  /** 变换手柄在场景中的辅助对象。 */
+  private transformHelper: THREE.Object3D | null = null;
+
+  /** 当前选中对象 ID。 */
+  private selectedObjectId: string | null = null;
+
+  /** 当前悬停对象 ID。 */
+  private hoveredObjectId: string | null = null;
+
+  /** 当前变换工具模式。 */
+  private transformMode: TransformMode = 'off';
+
+  private lastHoverPickAt = 0;
+
   constructor(options: ViewportEngineOptions) {
     this.container = options.container;
     this.onStats = options.onStats;
+    this.onPick = options.onPick;
+    this.onHover = options.onHover;
+    this.onTransformChange = options.onTransformChange;
     this.palette = VIEWPORT_PALETTES[options.theme ?? 'dark'];
 
     this.scene = createScene(this.palette);
@@ -156,6 +199,11 @@ export class ViewportEngine {
 
     this.controls = this.renderer ? this.createControls() : null;
 
+    if (this.renderer) {
+      this.createTransformControls();
+      this.attachPointerHandlers(this.renderer.domElement);
+    }
+
     this.observeResize();
     this.handleResize();
 
@@ -181,7 +229,8 @@ export class ViewportEngine {
       controls.screenSpacePanning = true;
       controls.minDistance = 5;
       controls.maxDistance = 5000;
-      // 左键旋转，中键与右键平移；阶段 4 起左键将切换为拾取选择。
+      // 左键拖动旋转，中键与右键平移；
+      // 左键「点击」（未拖动）用于拾取选择对象，两者不冲突。
       controls.mouseButtons = {
         LEFT: THREE.MOUSE.ROTATE,
         MIDDLE: THREE.MOUSE.PAN,
@@ -193,6 +242,204 @@ export class ViewportEngine {
     } catch (cause) {
       console.warn('[EasyModel 3D] 轨道控制器初始化失败：', cause);
       return null;
+    }
+  }
+
+  /**
+   * 创建变换手柄控制器。
+   *
+   * three 自 r169 起 TransformControls 不再是 Object3D，
+   * 必须通过 getHelper() 取得可加入场景的辅助对象。
+   */
+  private createTransformControls(): void {
+    try {
+      const controls = new TransformControls(this.camera, this.renderer!.domElement);
+      const helper = controls.getHelper();
+      this.scene.add(helper);
+
+      controls.addEventListener('dragging-changed', (event) => {
+        const dragging = (event as unknown as { value: boolean }).value;
+        // 拖动变换手柄时禁用轨道控制器，避免相机同时转动。
+        if (this.controls) {
+          this.controls.enabled = !dragging;
+        }
+      });
+
+      controls.addEventListener('objectChange', () => {
+        this.emitTransformChange();
+      });
+
+      this.transformControls = controls;
+      this.transformHelper = helper;
+    } catch (cause) {
+      console.warn('[EasyModel 3D] 变换控制器初始化失败：', cause);
+      this.transformControls = null;
+      this.transformHelper = null;
+    }
+  }
+
+  private attachPointerHandlers(element: HTMLElement): void {
+    element.addEventListener('pointerdown', this.handlePointerDown);
+    element.addEventListener('pointerup', this.handlePointerUp);
+    element.addEventListener('pointermove', this.handlePointerMove);
+    element.addEventListener('pointerleave', this.handlePointerLeave);
+  }
+
+  private readonly handlePointerDown = (event: PointerEvent): void => {
+    this.pointerDownAt = { x: event.clientX, y: event.clientY, button: event.button };
+  };
+
+  private readonly handlePointerUp = (event: PointerEvent): void => {
+    const down = this.pointerDownAt;
+    this.pointerDownAt = null;
+    if (!down || down.button !== 0 || event.button !== 0) {
+      return;
+    }
+    // 变换手柄正在拖动时不触发拾取，避免误改选中状态。
+    if (this.transformControls?.dragging) {
+      return;
+    }
+    const dx = event.clientX - down.x;
+    const dy = event.clientY - down.y;
+    // 位移超过阈值说明是拖动旋转视角，不作为点击选择。
+    if (dx * dx + dy * dy > CLICK_THRESHOLD_SQUARED) {
+      return;
+    }
+    this.onPick?.(this.pickAt(event.clientX, event.clientY));
+  };
+
+  private readonly handlePointerMove = (event: PointerEvent): void => {
+    if (this.pointerDownAt || this.transformControls?.dragging) {
+      return;
+    }
+    const now = performance.now();
+    if (now - this.lastHoverPickAt < HOVER_PICK_INTERVAL_MS) {
+      return;
+    }
+    this.lastHoverPickAt = now;
+    const objectId = this.pickAt(event.clientX, event.clientY);
+    if (objectId === this.hoveredObjectId) {
+      return;
+    }
+    this.hoveredObjectId = objectId;
+    this.onHover?.(objectId);
+  };
+
+  private readonly handlePointerLeave = (): void => {
+    this.pointerDownAt = null;
+    if (this.hoveredObjectId === null) {
+      return;
+    }
+    this.hoveredObjectId = null;
+    this.onHover?.(null);
+  };
+
+  /** 在屏幕坐标处拾取模型对象 ID；未命中返回 null。 */
+  private pickAt(clientX: number, clientY: number): string | null {
+    if (!this.renderer) {
+      return null;
+    }
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    const pointer = toNormalizedPointer(clientX, clientY, {
+      left: rect.left,
+      top: rect.top,
+      width: rect.width,
+      height: rect.height,
+    });
+    if (!pointer) {
+      return null;
+    }
+    // 射线求交依赖最新的世界矩阵，这里显式刷新，避免与渲染循环的时序耦合。
+    this.camera.updateMatrixWorld();
+    this.contentRoot.updateMatrixWorld(true);
+    return pickObjectId(this.camera, pointer, this.modelLayer.getPickableMeshes(), this.raycaster);
+  }
+
+  /** 把变换手柄当前的位姿写回文档。 */
+  private emitTransformChange(): void {
+    const controls = this.transformControls;
+    const objectId = this.selectedObjectId;
+    if (!controls || !objectId) {
+      return;
+    }
+    const target = controls.object;
+    if (!target) {
+      return;
+    }
+    this.onTransformChange?.(objectId, {
+      position: [target.position.x, target.position.y, target.position.z],
+      rotation: [
+        THREE.MathUtils.radToDeg(target.rotation.x),
+        THREE.MathUtils.radToDeg(target.rotation.y),
+        THREE.MathUtils.radToDeg(target.rotation.z),
+      ],
+      scale: [target.scale.x, target.scale.y, target.scale.z],
+    });
+  }
+
+  /**
+   * 设置选中对象。
+   *
+   * 选中状态只影响显示与变换手柄，不修改工程文档；
+   * 文档由上层服务写入后再通过 syncModel 回流。
+   */
+  setSelectedObject(objectId: string | null): void {
+    if (this.selectedObjectId === objectId) {
+      return;
+    }
+    this.selectedObjectId = objectId;
+    this.modelLayer.setSelected(objectId);
+    this.refreshTransformAttachment();
+  }
+
+  /** 当前选中对象 ID。 */
+  getSelectedObject(): string | null {
+    return this.selectedObjectId;
+  }
+
+  /** 设置悬停对象，用于高亮提示。 */
+  setHoveredObject(objectId: string | null): void {
+    this.hoveredObjectId = objectId;
+    this.modelLayer.setHovered(objectId);
+  }
+
+  /** 设置变换工具模式；off 表示隐藏手柄。 */
+  setTransformMode(mode: TransformMode): void {
+    this.transformMode = mode;
+    const controls = this.transformControls;
+    if (!controls) {
+      return;
+    }
+    if (mode === 'off') {
+      controls.detach();
+      return;
+    }
+    controls.setMode(mode);
+    this.refreshTransformAttachment();
+  }
+
+  /** 当前变换工具模式。 */
+  getTransformMode(): TransformMode {
+    return this.transformMode;
+  }
+
+  /** 让变换手柄跟随当前选中对象；对象已删除时自动解除绑定。 */
+  private refreshTransformAttachment(): void {
+    const controls = this.transformControls;
+    if (!controls) {
+      return;
+    }
+    if (!this.selectedObjectId || this.transformMode === 'off') {
+      controls.detach();
+      return;
+    }
+    const mesh = this.modelLayer.getMesh(this.selectedObjectId);
+    if (!mesh) {
+      controls.detach();
+      return;
+    }
+    if (controls.object !== mesh) {
+      controls.attach(mesh);
     }
   }
 
@@ -345,6 +592,7 @@ export class ViewportEngine {
       return;
     }
     this.modelLayer.reconcile(objects);
+    this.refreshTransformAttachment();
   }
 
   /** 当前已显示的模型对象数量。 */
@@ -417,8 +665,23 @@ export class ViewportEngine {
     }
     window.removeEventListener('resize', this.handleResize);
 
+    if (this.renderer) {
+      const element = this.renderer.domElement;
+      element.removeEventListener('pointerdown', this.handlePointerDown);
+      element.removeEventListener('pointerup', this.handlePointerUp);
+      element.removeEventListener('pointermove', this.handlePointerMove);
+      element.removeEventListener('pointerleave', this.handlePointerLeave);
+    }
+
     this.controls?.dispose();
     this.controls = null;
+
+    this.transformControls?.dispose();
+    this.transformControls = null;
+    if (this.transformHelper) {
+      this.scene.remove(this.transformHelper);
+      this.transformHelper = null;
+    }
 
     this.modelLayer.dispose();
     disposeObjectTree(this.scene);

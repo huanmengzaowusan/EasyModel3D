@@ -10,7 +10,9 @@ import { getPrimitiveSpec } from '../core/modeling/primitiveSpecs';
 import type { PrimitiveType } from '../core/types/document';
 import { getDesktopBridge } from '../core/ipc/bridge';
 import { modelingService } from '../modules/modeling/modelingService';
+import { selectionService, type EditingResult } from '../modules/selection/selectionService';
 import { viewportController } from '../modules/viewport/viewportController';
+import { useDocumentStore } from '../stores/documentStore';
 import { useUiStore } from '../stores/uiStore';
 
 export function App() {
@@ -28,6 +30,21 @@ export function App() {
   const reportViewportResult = useCallback(
     (ok: boolean, successMessage: string, failureMessage: string) => {
       setStatusMessage(ok ? successMessage : failureMessage, ok ? 'success' : 'warning');
+    },
+    [setStatusMessage],
+  );
+
+  /** 编辑类命令统一反馈：成功用绿色提示，失败用警告色提示。 */
+  const reportEditingResult = useCallback(
+    (result: EditingResult): boolean => {
+      if (result.ok) {
+        if (result.message) {
+          setStatusMessage(result.message, 'success');
+        }
+        return true;
+      }
+      setStatusMessage(result.errors.join('；'), 'warning');
+      return false;
     },
     [setStatusMessage],
   );
@@ -97,6 +114,29 @@ export function App() {
           );
           break;
         }
+        case 'edit.delete': {
+          reportEditingResult(selectionService.deleteSelected());
+          break;
+        }
+        case 'edit.duplicate': {
+          const selectedId = useDocumentStore.getState().selectedObjectId;
+          if (!selectedId) {
+            setStatusMessage('未选中对象，无法复制', 'warning');
+            break;
+          }
+          const result = modelingService.duplicate(selectedId);
+          if (!result.ok || !result.object) {
+            setStatusMessage('复制失败：' + result.errors.join('；'), 'warning');
+            break;
+          }
+          setStatusMessage(`已复制为 ${result.object.name}`, 'success');
+          viewportController.fitModel();
+          break;
+        }
+        case 'edit.clearSelection': {
+          selectionService.clear();
+          break;
+        }
         case 'model.box':
           runModelingCommand('box');
           break;
@@ -121,9 +161,11 @@ export function App() {
     },
     [
       openDialog,
+      reportEditingResult,
       reportViewportResult,
       resetLayout,
       runModelingCommand,
+      setStatusMessage,
       toggleProperties,
       toggleTheme,
       toggleTree,

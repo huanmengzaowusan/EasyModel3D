@@ -2,6 +2,7 @@ import {
   Activity,
   Box,
   Circle,
+  Copy,
   Cylinder,
   FilePlus,
   FolderOpen,
@@ -11,6 +12,7 @@ import {
   Redo2,
   Save,
   Scissors,
+  Trash2,
   Triangle,
   Undo2,
   type LucideIcon,
@@ -46,6 +48,8 @@ export const TOOLBAR_GROUPS: ToolbarGroupConfig[] = [
     items: [
       { id: 'undo', label: '撤销', icon: Undo2, kind: 'command', commandId: 'edit.undo' },
       { id: 'redo', label: '重做', icon: Redo2, kind: 'command', commandId: 'edit.redo' },
+      { id: 'duplicate', label: '复制', icon: Copy, kind: 'command', commandId: 'edit.duplicate' },
+      { id: 'delete', label: '删除', icon: Trash2, kind: 'command', commandId: 'edit.delete' },
     ],
   },
   {

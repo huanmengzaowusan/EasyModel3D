@@ -88,6 +88,55 @@ describe('模型图层', () => {
     expect(root.children).toHaveLength(0);
   });
 
+  it('选中对象使用高亮配色，取消选中后恢复默认配色', () => {
+    const { layer } = createLayer();
+    layer.reconcile([box('body-1', 10, 10, 10)]);
+
+    layer.setSelected('body-1');
+    const selected = layer.getMesh('body-1')!.material as THREE.MeshStandardMaterial;
+    expect(selected.color.getHex()).toBe(VIEWPORT_PALETTES.dark.selected);
+    expect(selected.emissive.getHex()).toBe(VIEWPORT_PALETTES.dark.selectedEmissive);
+
+    layer.setSelected(null);
+    const released = layer.getMesh('body-1')!.material as THREE.MeshStandardMaterial;
+    expect(released.color.getHex()).toBe(VIEWPORT_PALETTES.dark.model);
+    expect(released.emissive.getHex()).toBe(0x000000);
+  });
+
+  it('悬停对象使用悬停配色，优先级低于选中', () => {
+    const { layer } = createLayer();
+    layer.reconcile([box('body-1', 10, 10, 10)]);
+
+    layer.setHovered('body-1');
+    const hovered = layer.getMesh('body-1')!.material as THREE.MeshStandardMaterial;
+    expect(hovered.color.getHex()).toBe(VIEWPORT_PALETTES.dark.hover);
+
+    layer.setSelected('body-1');
+    const selected = layer.getMesh('body-1')!.material as THREE.MeshStandardMaterial;
+    expect(selected.color.getHex()).toBe(VIEWPORT_PALETTES.dark.selected);
+  });
+
+  it('切换主题时保留选中高亮', () => {
+    const { layer } = createLayer();
+    layer.reconcile([box('body-1', 10, 10, 10)]);
+    layer.setSelected('body-1');
+
+    layer.setTheme(VIEWPORT_PALETTES.light);
+
+    const material = layer.getMesh('body-1')!.material as THREE.MeshStandardMaterial;
+    expect(material.color.getHex()).toBe(VIEWPORT_PALETTES.light.selected);
+  });
+
+  it('只返回可见网格参与拾取', () => {
+    const { layer } = createLayer();
+    const hidden = box('body-1', 10, 10, 10);
+    hidden.visible = false;
+    layer.reconcile([hidden, box('body-2', 10, 10, 10)]);
+
+    expect(layer.getPickableMeshes()).toHaveLength(1);
+    expect(layer.getPickableMeshes()[0].userData.objectId).toBe('body-2');
+  });
+
   it('非基础几何体对象暂不显示', () => {
     const { layer } = createLayer();
     const meshObject: ModelObject = {

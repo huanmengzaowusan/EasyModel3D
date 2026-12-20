@@ -1,4 +1,5 @@
 import { getViewportEngine } from '../../engines/renderer';
+import type { TransformMode } from '../../core/types/viewport';
 
 /** 视图开关操作结果：ok 表示视口是否可用，visible 为操作后的可见状态。 */
 export interface ViewportToggleResult {
@@ -55,5 +56,20 @@ export const viewportController = {
       return { ok: false, visible: false };
     }
     return { ok: true, visible: engine.toggleAxes() };
+  },
+
+  /** 设置变换工具模式；视口未就绪时返回 false。 */
+  setTransformMode(mode: TransformMode): boolean {
+    const engine = getViewportEngine();
+    if (!engine || !engine.ready) {
+      return false;
+    }
+    engine.setTransformMode(mode);
+    return true;
+  },
+
+  /** 当前变换工具模式；视口未就绪时为 off。 */
+  getTransformMode(): TransformMode {
+    return getViewportEngine()?.getTransformMode() ?? 'off';
   },
 };

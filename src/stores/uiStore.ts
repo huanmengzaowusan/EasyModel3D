@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import type { TransformMode } from '../core/types/viewport';
 
 export type ThemeMode = 'dark' | 'light';
 
@@ -57,6 +58,8 @@ export interface UiState {
   treeWidth: number;
   propertiesWidth: number;
   activeTool: ActiveTool;
+  /** 视口变换工具模式：移动 / 旋转 / 缩放，off 表示不显示手柄。 */
+  transformMode: TransformMode;
   theme: ThemeMode;
   statusMessage: string;
   statusTone: StatusTone;
@@ -67,6 +70,7 @@ export interface UiState {
   setTreeWidth: (width: number) => void;
   setPropertiesWidth: (width: number) => void;
   setActiveTool: (tool: ActiveTool) => void;
+  setTransformMode: (mode: TransformMode) => void;
   setTheme: (theme: ThemeMode) => void;
   toggleTheme: () => void;
   setStatusMessage: (message: string, tone?: StatusTone) => void;
@@ -84,6 +88,7 @@ export const useUiStore = create<UiState>()(
       treeWidth: DEFAULT_TREE_WIDTH,
       propertiesWidth: DEFAULT_PROPERTIES_WIDTH,
       activeTool: 'select',
+      transformMode: 'translate',
       theme: 'dark',
       statusMessage: '就绪',
       statusTone: 'idle',
@@ -97,10 +102,12 @@ export const useUiStore = create<UiState>()(
           treeWidth: DEFAULT_TREE_WIDTH,
           propertiesWidth: DEFAULT_PROPERTIES_WIDTH,
           activeTool: 'select',
+          transformMode: 'translate',
         }),
       setTreeWidth: (width) => set({ treeWidth: clampWidth(width) }),
       setPropertiesWidth: (width) => set({ propertiesWidth: clampWidth(width) }),
       setActiveTool: (tool) => set({ activeTool: tool }),
+      setTransformMode: (mode) => set({ transformMode: mode }),
       setTheme: (theme) => set({ theme }),
       toggleTheme: () => set((state) => ({ theme: state.theme === 'dark' ? 'light' : 'dark' })),
       setCameraPosition: (position) => set({ cameraPosition: position }),

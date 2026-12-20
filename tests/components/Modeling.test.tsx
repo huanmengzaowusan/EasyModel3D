@@ -35,11 +35,12 @@ describe('基础几何体创建流程', () => {
     expect(within(tree).getByText('1 个对象')).toBeInTheDocument();
 
     const properties = screen.getByTestId('properties-panel');
-    expect(within(properties).getByTestId('properties-object-name')).toHaveTextContent('长方体 1');
+    expect(within(properties).getByTestId('properties-name-input')).toHaveValue('长方体 1');
     expect(within(properties).getByTestId('properties-object-type')).toHaveTextContent('长方体');
     const parameters = within(properties).getByTestId('properties-parameters');
     expect(parameters).toHaveTextContent('宽度');
-    expect(parameters).toHaveTextContent('100 mm');
+    expect(parameters).toHaveTextContent('mm');
+    expect(within(parameters).getByTestId('properties-parameter-width')).toHaveValue(100);
   });
 
   it('四种基础几何体都能创建且编号递增', async () => {

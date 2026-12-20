@@ -27,6 +27,10 @@ export function useKeyboardShortcuts(runCommand: (commandId: CommandId) => void)
       if (isEditableTarget(event.target)) {
         return;
       }
+      // 已被菜单等组件处理过的事件不再重复响应。
+      if (event.defaultPrevented) {
+        return;
+      }
 
       const command = findCommandByShortcut(describeShortcut(event));
       if (!command) {

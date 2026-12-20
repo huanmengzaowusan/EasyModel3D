@@ -1,15 +1,149 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Trash2 } from 'lucide-react';
 import { getPrimitiveSpec, listPrimitiveParameters } from '../../core/modeling/primitiveSpecs';
-import { isPrimitiveObject } from '../../core/types/document';
+import { isPrimitiveObject, type Vec3 } from '../../core/types/document';
+import { selectionService, type EditingResult } from '../../modules/selection/selectionService';
 import { selectSelectedObject, useDocumentStore } from '../../stores/documentStore';
+import { useUiStore } from '../../stores/uiStore';
+import { NumberField } from './NumberField';
 import './PropertiesPanel.css';
 
-function formatVector(values: [number, number, number], unit: string): string {
-  return values.map((value) => value.toFixed(1)).join(' / ') + unit;
+interface TextFieldProps {
+  label: string;
+  value: string;
+  disabled?: boolean;
+  testId?: string;
+  onCommit: (value: string) => boolean;
+}
+
+/** 可编辑名称输入框：失焦或回车时提交，非法输入回退。 */
+function TextField({ label, value, disabled, testId, onCommit }: TextFieldProps) {
+  const [text, setText] = useState(value);
+  const [focused, setFocused] = useState(false);
+
+  useEffect(() => {
+    if (!focused) {
+      setText(value);
+    }
+  }, [value, focused]);
+
+  const commit = () => {
+    if (text.trim() === value) {
+      return;
+    }
+    if (!onCommit(text)) {
+      setText(value);
+    }
+  };
+
+  return (
+    <div className="em-field">
+      <label className="em-field__label" htmlFor={testId ? testId + '-input' : undefined}>
+        {label}
+      </label>
+      <div className="em-field__control">
+        <input
+          id={testId ? testId + '-input' : undefined}
+          className="em-field__input em-field__input--text"
+          type="text"
+          value={text}
+          disabled={disabled}
+          data-testid={testId}
+          onChange={(event) => setText(event.target.value)}
+          onFocus={() => setFocused(true)}
+          onBlur={() => {
+            setFocused(false);
+            commit();
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              event.currentTarget.blur();
+            }
+            if (event.key === 'Escape') {
+              setText(value);
+              event.currentTarget.blur();
+            }
+          }}
+        />
+      </div>
+    </div>
+  );
 }
 
 export function PropertiesPanel() {
   const document = useDocumentStore((state) => state.document);
   const selectedObject = useDocumentStore(selectSelectedObject);
+  const setStatusMessage = useUiStore((state) => state.setStatusMessage);
+
+  /** 统一的编辑反馈：成功提示绿色，失败提示警告色并返回 false。 */
+  const report = useCallback(
+    (result: EditingResult): boolean => {
+      if (result.ok) {
+        if (result.message) {
+          setStatusMessage(result.message, 'success');
+        }
+        return true;
+      }
+      setStatusMessage(result.errors.join('；'), 'warning');
+      return false;
+    },
+    [setStatusMessage],
+  );
+
+  const commitParameter = useCallback(
+    (key: string) => (value: number) => report(selectionService.updateParameters({ [key]: value })),
+    [report],
+  );
+
+  const commitPosition = useCallback(
+    (axis: number) => (value: number) => {
+      if (!selectedObject) {
+        return false;
+      }
+      const position = [...selectedObject.transform.position] as Vec3;
+      position[axis] = value;
+      return report(selectionService.updateTransform({ position }));
+    },
+    [report, selectedObject],
+  );
+
+  const commitRotation = useCallback(
+    (axis: number) => (value: number) => {
+      if (!selectedObject) {
+        return false;
+      }
+      const rotation = [...selectedObject.transform.rotation] as Vec3;
+      rotation[axis] = value;
+      return report(selectionService.updateTransform({ rotation }));
+    },
+    [report, selectedObject],
+  );
+
+  const commitScale = useCallback(
+    (axis: number) => (value: number) => {
+      if (!selectedObject) {
+        return false;
+      }
+      const scale = [...selectedObject.transform.scale] as Vec3;
+      scale[axis] = value;
+      return report(selectionService.updateTransform({ scale }));
+    },
+    [report, selectedObject],
+  );
+
+  const handleRename = useCallback(
+    (value: string) => report(selectionService.rename(value)),
+    [report],
+  );
+
+  const handleDelete = useCallback(() => {
+    report(selectionService.deleteSelected());
+  }, [report]);
+
+  const primitiveParameters =
+    selectedObject && isPrimitiveObject(selectedObject)
+      ? listPrimitiveParameters(selectedObject.primitiveType, selectedObject.parameters)
+      : [];
 
   return (
     <div className="em-panel em-properties" data-testid="properties-panel">
@@ -47,68 +181,112 @@ export function PropertiesPanel() {
           <h3 className="em-properties__section-title">选中对象</h3>
           {selectedObject ? (
             <>
-              <dl className="em-properties__list">
-                <div className="em-properties__row">
-                  <dt>名称</dt>
-                  <dd data-testid="properties-object-name">{selectedObject.name}</dd>
-                </div>
-                <div className="em-properties__row">
-                  <dt>ID</dt>
-                  <dd className="em-mono">{selectedObject.id}</dd>
-                </div>
-                <div className="em-properties__row">
-                  <dt>类型</dt>
-                  <dd data-testid="properties-object-type">
-                    {isPrimitiveObject(selectedObject)
-                      ? getPrimitiveSpec(selectedObject.primitiveType).label
-                      : selectedObject.kind}
-                  </dd>
-                </div>
-                <div className="em-properties__row">
-                  <dt>可见性</dt>
-                  <dd>{selectedObject.visible ? '显示' : '隐藏'}</dd>
-                </div>
-              </dl>
-              {isPrimitiveObject(selectedObject) ? (
-                <dl className="em-properties__list" data-testid="properties-parameters">
-                  {listPrimitiveParameters(
-                    selectedObject.primitiveType,
-                    selectedObject.parameters,
-                  ).map((parameter) => (
-                    <div className="em-properties__row" key={parameter.key}>
-                      <dt>{parameter.label}</dt>
-                      <dd className="em-mono">
-                        {parameter.value} {document.lengthUnit}
-                      </dd>
-                    </div>
-                  ))}
+              <div className="em-properties__group">
+                <TextField
+                  label="名称"
+                  value={selectedObject.name}
+                  testId="properties-name-input"
+                  onCommit={handleRename}
+                />
+                <dl className="em-properties__list">
+                  <div className="em-properties__row">
+                    <dt>ID</dt>
+                    <dd className="em-mono">{selectedObject.id}</dd>
+                  </div>
+                  <div className="em-properties__row">
+                    <dt>类型</dt>
+                    <dd data-testid="properties-object-type">
+                      {isPrimitiveObject(selectedObject)
+                        ? getPrimitiveSpec(selectedObject.primitiveType).label
+                        : selectedObject.kind}
+                    </dd>
+                  </div>
+                  <div className="em-properties__row">
+                    <dt>可见性</dt>
+                    <dd>{selectedObject.visible ? '显示' : '隐藏'}</dd>
+                  </div>
                 </dl>
+              </div>
+
+              {primitiveParameters.length > 0 ? (
+                <div className="em-properties__group" data-testid="properties-parameters">
+                  <span className="em-properties__group-title">尺寸</span>
+                  {primitiveParameters.map((parameter) => (
+                    <NumberField
+                      key={parameter.key}
+                      label={parameter.label}
+                      value={parameter.value}
+                      unit={document.lengthUnit}
+                      step={0.5}
+                      testId={'properties-parameter-' + parameter.key}
+                      onCommit={commitParameter(parameter.key)}
+                    />
+                  ))}
+                </div>
               ) : null}
-              <dl className="em-properties__list" data-testid="properties-transform">
-                <div className="em-properties__row">
-                  <dt>位置</dt>
-                  <dd className="em-mono">
-                    {formatVector(selectedObject.transform.position, ' mm')}
-                  </dd>
+
+              <div className="em-properties__group" data-testid="properties-transform">
+                <span className="em-properties__group-title">位置（{document.lengthUnit}）</span>
+                <div className="em-properties__vector">
+                  {(['X', 'Y', 'Z'] as const).map((axis, index) => (
+                    <NumberField
+                      key={axis}
+                      label={axis}
+                      value={selectedObject.transform.position[index]}
+                      unit={document.lengthUnit}
+                      step={1}
+                      testId={'properties-position-' + axis.toLowerCase()}
+                      onCommit={commitPosition(index)}
+                    />
+                  ))}
                 </div>
-                <div className="em-properties__row">
-                  <dt>旋转</dt>
-                  <dd className="em-mono">
-                    {formatVector(selectedObject.transform.rotation, '°')}
-                  </dd>
+
+                <span className="em-properties__group-title">旋转（°）</span>
+                <div className="em-properties__vector">
+                  {(['X', 'Y', 'Z'] as const).map((axis, index) => (
+                    <NumberField
+                      key={axis}
+                      label={axis}
+                      value={selectedObject.transform.rotation[index]}
+                      unit="°"
+                      step={1}
+                      testId={'properties-rotation-' + axis.toLowerCase()}
+                      onCommit={commitRotation(index)}
+                    />
+                  ))}
                 </div>
-                <div className="em-properties__row">
-                  <dt>缩放</dt>
-                  <dd className="em-mono">{formatVector(selectedObject.transform.scale, '×')}</dd>
+
+                <span className="em-properties__group-title">缩放（×）</span>
+                <div className="em-properties__vector">
+                  {(['X', 'Y', 'Z'] as const).map((axis, index) => (
+                    <NumberField
+                      key={axis}
+                      label={axis}
+                      value={selectedObject.transform.scale[index]}
+                      unit="×"
+                      step={0.1}
+                      testId={'properties-scale-' + axis.toLowerCase()}
+                      onCommit={commitScale(index)}
+                    />
+                  ))}
                 </div>
-              </dl>
-              <p className="em-properties__note">参数编辑将在阶段 4 开放。</p>
+              </div>
+
+              <button
+                type="button"
+                className="em-properties__danger"
+                onClick={handleDelete}
+                data-testid="properties-delete"
+              >
+                <Trash2 size={12} strokeWidth={1.8} />
+                删除对象
+              </button>
             </>
           ) : (
             <p className="em-empty-hint">
               未选中对象。
               <br />
-              在左侧模型树中点击对象，即可在此查看其参数。
+              在三维视口中点击模型，或在左侧模型树中点击对象，即可在此查看并编辑其参数。
             </p>
           )}
         </section>

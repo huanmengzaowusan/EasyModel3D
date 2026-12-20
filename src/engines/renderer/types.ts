@@ -1,4 +1,8 @@
 import type { Camera, Scene } from 'three';
+import type { Transform3D } from '../../core/types/document';
+import type { TransformMode } from '../../core/types/viewport';
+
+export type { TransformMode };
 
 /** 视口配色主题，跟随界面明暗主题切换。 */
 export type ViewportThemeName = 'dark' | 'light';
@@ -17,7 +21,7 @@ export interface RendererSurface {
   dispose(): void;
 }
 
-/** 渲染表面工厂：默认创建真实的 WebGLRenderer，测试可替换为替身。 */
+/** 渲染表面工厂：默认创建真实的 WebGL 渲染器，测试可替换为替身。 */
 export type RendererFactory = (container: HTMLElement) => RendererSurface;
 
 /** 相机姿态快照，用于界面显示真实相机状态。 */
@@ -45,4 +49,10 @@ export interface ViewportEngineOptions {
   onStats?: (stats: ViewportStats) => void;
   /** 初始化失败回调（WebGL 不可用等）。 */
   onError?: (error: Error) => void;
+  /** 拾取回调：命中模型时给出对象 ID，点击空白处给出 null。 */
+  onPick?: (objectId: string | null) => void;
+  /** 悬停回调：用于高亮提示。 */
+  onHover?: (objectId: string | null) => void;
+  /** 变换手柄回调：拖动过程中把新的变换写回工程文档。 */
+  onTransformChange?: (objectId: string, transform: Transform3D) => void;
 }

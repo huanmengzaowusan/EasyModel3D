@@ -32,22 +32,28 @@ interface CommandDefinition {
 阶段 3 新增的建模类命令：`model.box`、`model.sphere`、`model.cylinder`、`model.cone`，
 均在 `App.tsx` 中分发到 `modelingService`。
 
+阶段 4 新增的编辑类命令：`edit.delete`（Delete）、`edit.duplicate`、
+`edit.clearSelection`（Escape），在 `App.tsx` 中分别分发到 `selectionService`
+与 `modelingService.duplicate`。
+
 ## 2. 状态存储
 
 ### useUiStore
 
-| 字段                                | 说明                                              |
-| ----------------------------------- | ------------------------------------------------- |
-| `treeVisible` / `propertiesVisible` | 左右面板是否显示                                  |
-| `treeWidth` / `propertiesWidth`     | 面板宽度，限制在 200 - 520 px                     |
-| `activeTool`                        | 当前工具：`select` / `sketch` / `extrude` / `cut` |
-| `theme`                             | `dark` / `light`                                  |
-| `statusMessage`                     | 状态栏文案                                        |
-| `statusTone`                        | `idle` / `warning` / `success`                    |
-| `cameraPosition`                    | 视口回填的相机坐标，未启动视口时为 `null`         |
+| 字段                                | 说明                                                   |
+| ----------------------------------- | ------------------------------------------------------ |
+| `treeVisible` / `propertiesVisible` | 左右面板是否显示                                       |
+| `treeWidth` / `propertiesWidth`     | 面板宽度，限制在 200 - 520 px                          |
+| `activeTool`                        | 当前工具：`select` / `sketch` / `extrude` / `cut`      |
+| `transformMode`                     | 变换工具模式：`off` / `translate` / `rotate` / `scale` |
+| `theme`                             | `dark` / `light`                                       |
+| `statusMessage`                     | 状态栏文案                                             |
+| `statusTone`                        | `idle` / `warning` / `success`                         |
+| `cameraPosition`                    | 视口回填的相机坐标，未启动视口时为 `null`              |
 
 方法：`toggleTree`、`toggleProperties`、`resetLayout`、`setTreeWidth`、`setPropertiesWidth`、
-`setActiveTool`、`setTheme`、`toggleTheme`、`setStatusMessage`、`setCameraPosition`。
+`setActiveTool`、`setTransformMode`、`setTheme`、`toggleTheme`、`setStatusMessage`、
+`setCameraPosition`。
 
 ### useDocumentStore
 
@@ -59,14 +65,18 @@ interface CommandDefinition {
 
 方法：
 
-| 方法                               | 说明                                        |
-| ---------------------------------- | ------------------------------------------- |
-| `selectObject(id)`                 | 设置当前选中对象 ID                         |
-| `setProjectName(name)`             | 修改工程名称                                |
-| `addObject(object)`                | 追加模型对象；ID 重复时抛出错误，不写入文档 |
-| `setObjectVisibility(id, visible)` | 设置对象显隐；对象不存在时不做修改          |
-| `toggleObjectVisibility(id)`       | 切换对象显隐                                |
-| `resetDocument(name)`              | 重置为空工程                                |
+| 方法                                 | 说明                                            |
+| ------------------------------------ | ----------------------------------------------- |
+| `selectObject(id)`                   | 设置当前选中对象 ID；传入不存在的 ID 按清除处理 |
+| `setProjectName(name)`               | 修改工程名称                                    |
+| `addObject(object)`                  | 追加模型对象；ID 重复时抛出错误，不写入文档     |
+| `setObjectVisibility(id, visible)`   | 设置对象显隐；对象不存在时不做修改              |
+| `toggleObjectVisibility(id)`         | 切换对象显隐                                    |
+| `updateObjectParameters(id, params)` | 更新基础几何体尺寸参数；对象不存在时返回 false  |
+| `updateObjectTransform(id, tf)`      | 更新对象变换；对象不存在时返回 false            |
+| `setObjectName(id, name)`            | 修改对象名称；名称为空时返回 false              |
+| `removeObject(id)`                   | 删除对象；若删除的是选中对象则同时清理选择      |
+| `resetDocument(name)`                | 重置为空工程                                    |
 
 ## 3. 领域类型
 
@@ -104,10 +114,20 @@ computeCascadePosition(existingObjects, type, parameters): Vec3;
 // createPrimitiveCommand.ts
 createPrimitiveCommand(input, context): CreatePrimitiveResult;
 buildPrimitiveName(type, existingObjects): string;
+
+// updateParametersCommand.ts（阶段 4）
+updatePrimitiveParametersCommand(object, input): UpdateParametersResult;
+
+// updateTransformCommand.ts（阶段 4）
+updateObjectTransformCommand(object, update): UpdateTransformResult;
+clampTransform(update): TransformUpdate;
 ```
 
 - 参数必须为有限数字且落在规格声明的范围内，否则返回错误且不产出对象。
 - 创建命令保证 ID 唯一；显式 ID 与已有对象重复时直接失败。
+- 参数更新命令只覆盖传入的键，合并后按规格整体重新校验，返回新对象而不修改原对象。
+- 变换更新命令校验位置（±1e7 mm）、旋转（±1e5 度）与缩放（绝对值 0.01 ~ 1000），
+  缩放为 0 时拒绝；`clampTransform` 把任意输入夹取到合法区间，供变换手柄使用。
 
 ## 3.2 建模应用服务（阶段 3）
 
@@ -131,6 +151,32 @@ modelingService.createCone(): ModelingResult;
 - 失败时不写入文档，不会产生无效模型。
 - `overrides` 支持 `parameters`、`id`、`name`、`position`、`rotation`、`scale`。
 
+## 3.3 选择与编辑应用服务（阶段 4）
+
+文件：`src/modules/selection/selectionService.ts`
+
+```ts
+interface EditingResult {
+  ok: boolean;
+  errors: string[];
+  message?: string;
+}
+
+selectionService.getSelected(): ModelObject | null;
+selectionService.select(id: string | null): EditingResult;
+selectionService.clear(): EditingResult;
+selectionService.updateParameters(input: Record<string, unknown>): EditingResult;
+selectionService.updateTransform(update: TransformUpdate, targetId?: string): EditingResult;
+selectionService.updateTransformFromTool(update: TransformUpdate, targetId?: string): EditingResult;
+selectionService.rename(name: string): EditingResult;
+selectionService.deleteSelected(): EditingResult;
+```
+
+- 界面层修改选中状态与对象属性的唯一入口；非法输入一律返回明确错误，不写入文档。
+- `updateTransformFromTool` 先夹取再校验，用于变换手柄回写；
+  `updateTransform` 为严格校验，用于属性面板手工输入。
+- `deleteSelected` 删除对象的同时清理选中状态，避免属性面板残留旧引用。
+
 ## 4. 视口应用服务
 
 文件：`src/modules/viewport/viewportController.ts`
@@ -148,6 +194,8 @@ viewportController.resetView(): boolean;        // 重置为默认视角
 viewportController.fitModel(): boolean;         // 适配模型内容
 viewportController.toggleGrid(): ViewportToggleResult;
 viewportController.toggleAxes(): ViewportToggleResult;
+viewportController.setTransformMode(mode: TransformMode): boolean;
+viewportController.getTransformMode(): TransformMode;
 ```
 
 视口未挂载或 WebGL 不可用时，所有方法安全返回失败值，由调用方给出明确提示。
@@ -177,6 +225,11 @@ class ViewportEngine {
   setAxesVisible(visible: boolean): void;
   isAxesVisible(): boolean;
   toggleAxes(): boolean;
+  setSelectedObject(objectId: string | null): void; // 选中高亮 + 挂载变换手柄
+  getSelectedObject(): string | null;
+  setHoveredObject(objectId: string | null): void; // 悬停高亮
+  setTransformMode(mode: TransformMode): void; // off / translate / rotate / scale
+  getTransformMode(): TransformMode;
   setTheme(theme: ViewportThemeName): void;
   dispose(): void; // 释放渲染循环、监听器、控制器、几何体、材质与渲染器
 }
@@ -184,13 +237,16 @@ class ViewportEngine {
 
 构造选项：
 
-| 选项             | 说明                                                       |
-| ---------------- | ---------------------------------------------------------- |
-| `container`      | 承载画布的容器元素，必填                                   |
-| `theme`          | `dark` / `light`，决定视口配色                             |
-| `createRenderer` | 渲染表面工厂，默认创建真实 WebGL 渲染器；测试注入替身      |
-| `onStats`        | 约每 500ms 回传真实渲染统计（FPS、绘制调用、三角面、相机） |
-| `onError`        | WebGL 不可用等初始化失败时回传错误                         |
+| 选项                | 说明                                                       |
+| ------------------- | ---------------------------------------------------------- |
+| `container`         | 承载画布的容器元素，必填                                   |
+| `theme`             | `dark` / `light`，决定视口配色                             |
+| `createRenderer`    | 渲染表面工厂，默认创建真实 WebGL 渲染器；测试注入替身      |
+| `onStats`           | 约每 500ms 回传真实渲染统计（FPS、绘制调用、三角面、相机） |
+| `onError`           | WebGL 不可用等初始化失败时回传错误                         |
+| `onPick`            | 左键点击拾取回调：命中给对象 ID，空白处给 null             |
+| `onHover`           | 鼠标悬停回调                                               |
+| `onTransformChange` | 变换手柄拖动回调：给出对象 ID 与新位姿                     |
 
 `dispose()` 可重复调用；调用后渲染循环停止、监听器解除、画布移除。
 
@@ -203,7 +259,11 @@ class ViewportEngine {
 - `src/engines/geometry/primitiveGeometry.ts`：`createPrimitiveGeometry(type, parameters)`
   按类型与参数构建显示用几何体（三角网格近似，非精确 B-rep）。
 - `src/engines/renderer/modelLayer.ts`：`ModelLayer.reconcile(objects)` 增量同步显示网格，
+  `setSelected(id)` / `setHovered(id)` 维护高亮，`getPickableMeshes()` 给出参与拾取的可见网格，
   `setTheme(palette)` 跟随主题换色，`dispose()` 回收几何体与材质。
+- `src/engines/renderer/picking.ts`：`toNormalizedPointer(clientX, clientY, rect)` 把屏幕坐标
+  换算为归一化设备坐标，`pickObjectId(camera, pointer, candidates)` 射线求交返回对象 ID，
+  两者均为纯函数，可独立单元测试。
 - `computeFitPose(box, camera, direction?, margin?)`：返回适配包围盒所需的
   `{ position, target, distance }`，可直接单元测试。
 

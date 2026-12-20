@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Axis3D, Grid3x3, RotateCcw, Scan } from 'lucide-react';
+import {
+  Axis3D,
+  Grid3x3,
+  Move,
+  Rotate3D,
+  RotateCcw,
+  Scaling,
+  Scan,
+  type LucideIcon,
+} from 'lucide-react';
 import {
   registerViewportEngine,
   unregisterViewportEngine,
@@ -7,6 +16,9 @@ import {
   type RendererFactory,
   type ViewportStats,
 } from '../../engines/renderer';
+import type { Transform3D } from '../../core/types/document';
+import type { TransformMode } from '../../core/types/viewport';
+import { selectionService } from '../../modules/selection/selectionService';
 import { viewportController } from '../../modules/viewport/viewportController';
 import { useDocumentStore } from '../../stores/documentStore';
 import { useUiStore } from '../../stores/uiStore';
@@ -18,6 +30,19 @@ export interface ViewportProps {
 }
 
 type ViewportStatus = 'initializing' | 'ready' | 'error';
+
+interface TransformTool {
+  mode: TransformMode;
+  label: string;
+  icon: LucideIcon;
+}
+
+/** 变换工具按钮组，与 Three.js TransformControls 的模式一一对应。 */
+const TRANSFORM_TOOLS: TransformTool[] = [
+  { mode: 'translate', label: '移动', icon: Move },
+  { mode: 'rotate', label: '旋转', icon: Rotate3D },
+  { mode: 'scale', label: '缩放', icon: Scaling },
+];
 
 function formatCoordinate(values: [number, number, number]): string {
   return values.map((value) => value.toFixed(1)).join(', ');
@@ -33,8 +58,11 @@ export function Viewport({ createRenderer }: ViewportProps) {
   const theme = useUiStore((state) => state.theme);
   const setStatusMessage = useUiStore((state) => state.setStatusMessage);
   const setCameraPosition = useUiStore((state) => state.setCameraPosition);
+  const transformMode = useUiStore((state) => state.transformMode);
+  const setTransformMode = useUiStore((state) => state.setTransformMode);
   // 文档中的模型对象是视口显示内容的唯一来源。
   const objects = useDocumentStore((state) => state.document.objects);
+  const selectedObjectId = useDocumentStore((state) => state.selectedObjectId);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<ViewportEngine | null>(null);
@@ -48,6 +76,28 @@ export function Viewport({ createRenderer }: ViewportProps) {
   const [stats, setStats] = useState<ViewportStats | null>(null);
   const [gridVisible, setGridVisible] = useState(true);
   const [axesVisible, setAxesVisible] = useState(true);
+
+  /** 视口拾取：命中模型则选中，点击空白处清除选择。 */
+  const handlePick = useCallback(
+    (objectId: string | null) => {
+      const result = selectionService.select(objectId);
+      if (!result.ok) {
+        setStatusMessage(result.errors.join('；'), 'warning');
+      }
+    },
+    [setStatusMessage],
+  );
+
+  /** 变换手柄拖动：把新的位姿写回工程文档。 */
+  const handleTransformChange = useCallback(
+    (objectId: string, transform: Transform3D) => {
+      const result = selectionService.updateTransformFromTool(transform, objectId);
+      if (!result.ok) {
+        setStatusMessage(result.errors.join('；'), 'warning');
+      }
+    },
+    [setStatusMessage],
+  );
 
   useEffect(() => {
     const container = containerRef.current;
@@ -69,6 +119,8 @@ export function Viewport({ createRenderer }: ViewportProps) {
           setStatus('error');
           setErrorMessage(error.message);
         },
+        onPick: handlePick,
+        onTransformChange: handleTransformChange,
       });
     } catch (error) {
       setStatus('error');
@@ -94,16 +146,27 @@ export function Viewport({ createRenderer }: ViewportProps) {
       engineRef.current = null;
       setCameraPosition(null);
     };
-  }, [createRenderer, setCameraPosition]);
+  }, [createRenderer, setCameraPosition, handlePick, handleTransformChange]);
 
   useEffect(() => {
     engineRef.current?.setTheme(theme);
   }, [theme]);
 
   // 文档变化时同步三维场景：新增、删除、参数与显隐都在这里生效。
+  // 必须早于选中同步执行，保证选中时显示网格已经存在。
   useEffect(() => {
     engineRef.current?.syncModel(objects);
   }, [objects]);
+
+  // 选中状态同步到视口：高亮显示并挂载变换手柄。
+  useEffect(() => {
+    engineRef.current?.setSelectedObject(selectedObjectId);
+  }, [selectedObjectId]);
+
+  // 变换工具模式同步到视口。
+  useEffect(() => {
+    engineRef.current?.setTransformMode(transformMode);
+  }, [transformMode]);
 
   const handleResetView = useCallback(() => {
     if (viewportController.resetView()) {
@@ -140,6 +203,15 @@ export function Viewport({ createRenderer }: ViewportProps) {
     setAxesVisible(result.visible);
     setStatusMessage(result.visible ? '已显示坐标轴' : '已隐藏坐标轴', 'success');
   }, [setStatusMessage]);
+
+  const handleTransformTool = useCallback(
+    (mode: TransformMode) => {
+      setTransformMode(transformMode === mode ? 'off' : mode);
+    },
+    [setTransformMode, transformMode],
+  );
+
+  const hasSelection = selectedObjectId !== null;
 
   return (
     <section className="em-viewport" data-testid="viewport" aria-label="三维视口">
@@ -209,10 +281,32 @@ export function Viewport({ createRenderer }: ViewportProps) {
             坐标轴
           </button>
         </div>
+        <div className="em-viewport__actions em-viewport__actions--tools">
+          {TRANSFORM_TOOLS.map((tool) => {
+            const Icon = tool.icon;
+            const active = transformMode === tool.mode;
+            return (
+              <button
+                key={tool.mode}
+                type="button"
+                className="em-viewport__action"
+                aria-pressed={active}
+                aria-label={tool.label + '工具'}
+                title={hasSelection ? `${tool.label}工具` : '请先选中一个对象'}
+                onClick={() => handleTransformTool(tool.mode)}
+                disabled={status !== 'ready' || !hasSelection}
+                data-testid={'viewport-transform-' + tool.mode}
+              >
+                <Icon size={12} strokeWidth={1.8} />
+                {tool.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       <div className="em-viewport__overlay em-viewport__overlay--bottom-left">
-        <span className="em-viewport__hud">左键旋转 · 中键/右键平移 · 滚轮缩放</span>
+        <span className="em-viewport__hud">左键点击选择 · 拖动旋转 · 中键/右键平移 · 滚轮缩放</span>
       </div>
 
       <div className="em-viewport__overlay em-viewport__overlay--bottom-right">

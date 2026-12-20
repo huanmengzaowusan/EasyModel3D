@@ -49,3 +49,116 @@
   color: var(--em-color-text-faint);
   font-size: var(--em-font-size-xs);
 }
+
+/* ---------- 阶段 4：可编辑属性字段 ---------- */
+
+.em-properties__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--em-space-1);
+  margin-top: var(--em-space-3);
+}
+
+.em-properties__group-title {
+  font-size: var(--em-font-size-xs);
+  font-weight: var(--em-font-weight-medium);
+  color: var(--em-color-text-faint);
+  letter-spacing: 0.4px;
+  margin-top: var(--em-space-2);
+}
+
+.em-properties__vector {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--em-space-1);
+}
+
+.em-properties__vector .em-field {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+}
+
+.em-properties__vector .em-field__control {
+  justify-content: space-between;
+}
+
+.em-properties__vector .em-field__input {
+  width: 100%;
+  min-width: 0;
+}
+
+.em-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--em-space-2);
+  font-size: var(--em-font-size-sm);
+}
+
+.em-field__label {
+  color: var(--em-color-text-muted);
+  white-space: nowrap;
+}
+
+.em-field__control {
+  display: flex;
+  align-items: center;
+  gap: var(--em-space-1);
+}
+
+.em-field__input {
+  width: 76px;
+  height: 22px;
+  padding: 0 var(--em-space-1);
+  border: 1px solid var(--em-color-border-strong);
+  border-radius: var(--em-radius-sm);
+  background: var(--em-color-panel-alt-bg);
+  color: var(--em-color-text);
+  font-family: var(--em-font-family-mono);
+  font-size: var(--em-font-size-xs);
+  text-align: right;
+  user-select: text;
+}
+
+.em-field__input--text {
+  width: 128px;
+  text-align: left;
+}
+
+.em-field__input:focus {
+  outline: none;
+  border-color: var(--em-color-accent);
+  box-shadow: 0 0 0 1px var(--em-color-accent-border);
+}
+
+.em-field__input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.em-field__unit {
+  min-width: 16px;
+  color: var(--em-color-text-faint);
+  font-size: var(--em-font-size-xs);
+}
+
+.em-properties__danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--em-space-1);
+  width: 100%;
+  height: 26px;
+  margin-top: var(--em-space-4);
+  border: 1px solid var(--em-color-danger);
+  border-radius: var(--em-radius-sm);
+  background: transparent;
+  color: var(--em-color-danger);
+  font-size: var(--em-font-size-sm);
+  cursor: pointer;
+}
+
+.em-properties__danger:hover {
+  background: rgba(242, 85, 90, 0.12);
+}

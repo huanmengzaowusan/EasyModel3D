@@ -1,10 +1,23 @@
 import { create } from 'zustand';
-import { createEmptyProject, type ModelObject, type ProjectDocument } from '../core/types/document';
+import {
+  createEmptyProject,
+  isPrimitiveObject,
+  type ModelObject,
+  type PrimitiveParameters,
+  type ProjectDocument,
+  type Transform3D,
+} from '../core/types/document';
 
 export interface DocumentState {
   document: ProjectDocument;
   selectedObjectId: string | null;
   dirty: boolean;
+  /**
+   * 设置当前选中对象 ID。
+   *
+   * 传入 null 表示清除选择；传入不存在的 ID 时同样按清除处理，
+   * 确保「对象已删除但属性面板仍引用旧对象」不会发生。
+   */
   selectObject: (id: string | null) => void;
   setProjectName: (name: string) => void;
   /** 追加模型对象；ID 与已有对象重复时抛出错误，不写入文档。 */
@@ -13,6 +26,14 @@ export interface DocumentState {
   setObjectVisibility: (id: string, visible: boolean) => void;
   /** 切换对象显隐。 */
   toggleObjectVisibility: (id: string) => void;
+  /** 更新基础几何体的尺寸参数；对象不存在或类型不支持时返回 false。 */
+  updateObjectParameters: (id: string, parameters: PrimitiveParameters) => boolean;
+  /** 更新对象变换；对象不存在时返回 false。 */
+  updateObjectTransform: (id: string, transform: Transform3D) => boolean;
+  /** 修改对象名称；对象不存在或名称为空时返回 false。 */
+  setObjectName: (id: string, name: string) => boolean;
+  /** 删除对象；若删除的是当前选中对象，同时清理选择状态。 */
+  removeObject: (id: string) => boolean;
   resetDocument: (name?: string) => void;
 }
 
@@ -20,7 +41,14 @@ export const useDocumentStore = create<DocumentState>()((set, get) => ({
   document: createEmptyProject(),
   selectedObjectId: null,
   dirty: false,
-  selectObject: (id) => set({ selectedObjectId: id }),
+  selectObject: (id) =>
+    set((state) => {
+      if (id === null) {
+        return { selectedObjectId: null };
+      }
+      const exists = state.document.objects.some((item) => item.id === id);
+      return { selectedObjectId: exists ? id : null };
+    }),
   setProjectName: (name) =>
     set((state) => ({ document: { ...state.document, name }, dirty: true })),
   addObject: (object) => {
@@ -58,6 +86,72 @@ export const useDocumentStore = create<DocumentState>()((set, get) => ({
       return;
     }
     state.setObjectVisibility(id, !target.visible);
+  },
+  updateObjectParameters: (id, parameters) => {
+    const state = get();
+    const target = state.document.objects.find((item) => item.id === id);
+    if (!target || !isPrimitiveObject(target)) {
+      return false;
+    }
+    set((current) => ({
+      document: {
+        ...current.document,
+        objects: current.document.objects.map((item) =>
+          item.id === id && isPrimitiveObject(item) ? { ...item, parameters } : item,
+        ),
+      },
+      dirty: true,
+    }));
+    return true;
+  },
+  updateObjectTransform: (id, transform) => {
+    const state = get();
+    if (!state.document.objects.some((item) => item.id === id)) {
+      return false;
+    }
+    set((current) => {
+      const objects: ModelObject[] = current.document.objects.map((item) =>
+        item.id === id ? { ...item, transform } : item,
+      );
+      return {
+        document: { ...current.document, objects },
+        dirty: true,
+      };
+    });
+    return true;
+  },
+  setObjectName: (id, name) => {
+    const state = get();
+    const trimmed = name.trim();
+    if (!trimmed || !state.document.objects.some((item) => item.id === id)) {
+      return false;
+    }
+    set((current) => ({
+      document: {
+        ...current.document,
+        objects: current.document.objects.map((item) =>
+          item.id === id ? { ...item, name: trimmed } : item,
+        ),
+      },
+      dirty: true,
+    }));
+    return true;
+  },
+  removeObject: (id) => {
+    const state = get();
+    if (!state.document.objects.some((item) => item.id === id)) {
+      return false;
+    }
+    set((current) => ({
+      document: {
+        ...current.document,
+        objects: current.document.objects.filter((item) => item.id !== id),
+      },
+      // 删除的正是当前选中对象时必须清理选择，避免属性面板残留旧引用。
+      selectedObjectId: current.selectedObjectId === id ? null : current.selectedObjectId,
+      dirty: true,
+    }));
+    return true;
   },
   resetDocument: (name) =>
     set({ document: createEmptyProject(name), selectedObjectId: null, dirty: false }),
