@@ -13,6 +13,10 @@ import { validateMaterial } from '../materials/validator';
 import type { MaterialSnapshot } from '../materials/types';
 import type { SketchPlane } from '../sketch/types';
 import {
+  isKnownBoundaryConditionKind,
+  isKnownLoadKind,
+} from '../simulation/types';
+import {
   MODEL_TREE_GROUPS,
   type LengthUnit,
   type MassUnit,
@@ -44,6 +48,266 @@ const FEATURE_TYPES: FeatureType[] = ['extrude', 'revolve'];
 
 /** 布尔运算类型。 */
 const BOOLEAN_OPERATIONS: BooleanOperation[] = ['union', 'difference', 'intersection'];
+
+/** 校验有限数字数组（用于网格坐标 / 索引等大批量数据）。 */
+function validateFiniteNumberArray(
+  value: unknown,
+  label: string,
+  fieldName: string,
+  errors: string[],
+): value is number[] {
+  if (!Array.isArray(value)) {
+    errors.push(`${label}：${fieldName} 必须是数组`);
+    return false;
+  }
+  for (let index = 0; index < value.length; index += 1) {
+    const item = value[index];
+    if (typeof item !== 'number' || !Number.isFinite(item)) {
+      errors.push(`${label}：${fieldName}[${index}] 必须是有限数字`);
+      return false;
+    }
+  }
+  return true;
+}
+
+/** 校验非负整数数组（用于网格节点索引）。 */
+function validateIndexArray(
+  value: unknown,
+  label: string,
+  fieldName: string,
+  maxIndex: number,
+  errors: string[],
+): value is number[] {
+  if (!validateFiniteNumberArray(value, label, fieldName, errors)) {
+    return false;
+  }
+  for (let index = 0; index < value.length; index += 1) {
+    const item = value[index] as number;
+    if (!Number.isInteger(item) || item < 0 || item > maxIndex) {
+      errors.push(`${label}：${fieldName}[${index}] 必须是 0 ~ ${maxIndex} 之间的整数索引`);
+      return false;
+    }
+  }
+  return true;
+}
+
+/** 校验网格质量摘要。 */
+function validateMeshQuality(value: unknown, label: string, errors: string[]): void {
+  if (!isPlainObject(value)) {
+    errors.push(`${label}：quality 必须是对象`);
+    return;
+  }
+  const numericFields = [
+    'tetCount',
+    'nodeCount',
+    'minVolume',
+    'maxVolume',
+    'negativeVolumeCount',
+    'minAspectRatio',
+    'maxAspectRatio',
+    'meanAspectRatio',
+    'meshVolume',
+  ] as const;
+  for (const field of numericFields) {
+    const item = value[field];
+    if (typeof item !== 'number' || !Number.isFinite(item)) {
+      errors.push(`${label}：quality.${field} 必须是有限数字`);
+    }
+  }
+}
+
+/** 校验网格数据（阶段 9）。 */
+function validateMeshData(value: unknown, label: string, errors: string[]): void {
+  if (!isPlainObject(value)) {
+    errors.push(`${label}：mesh 必须是对象`);
+    return;
+  }
+  for (const key of ['sourceObjectId', 'sourceSignature', 'generator'] as const) {
+    const item = value[key];
+    if (typeof item !== 'string' || item.trim() === '') {
+      errors.push(`${label}：mesh.${key} 必须是非空字符串`);
+    }
+  }
+  const settings = value['settings'];
+  if (!isPlainObject(settings)) {
+    errors.push(`${label}：mesh.settings 必须是对象`);
+  } else {
+    const elementSize = settings['elementSize'];
+    if (typeof elementSize !== 'number' || !Number.isFinite(elementSize) || elementSize <= 0) {
+      errors.push(`${label}：mesh.settings.elementSize 必须是大于 0 的有限数字（mm）`);
+    }
+  }
+  validateFiniteNumberArray(value['nodes'], label, 'mesh.nodes', errors);
+  validateMeshQuality(value['quality'], label, errors);
+
+  // 节点数与坐标数组长度必须一致，并作为索引字段的上界。
+  const nodeTotal = Array.isArray(value['nodes']) ? value['nodes'].length / 3 : 0;
+  const nodeCount = value['nodeCount'];
+  const declaredNodeCount =
+    typeof nodeCount === 'number' && Number.isInteger(nodeCount) && nodeCount >= 0
+      ? nodeCount
+      : 0;
+  if (typeof nodeCount !== 'number' || !Number.isInteger(nodeCount) || nodeCount < 0) {
+    errors.push(`${label}：mesh.nodeCount 必须是非负整数`);
+  } else if (Array.isArray(value['nodes']) && value['nodes'].length !== declaredNodeCount * 3) {
+    errors.push(
+      `${label}：mesh.nodes 长度 ${value['nodes'].length} 与 nodeCount×3（${declaredNodeCount * 3}）不一致`,
+    );
+  }
+  const maxNodeIndex = declaredNodeCount > 0 ? declaredNodeCount - 1 : 0;
+  validateIndexArray(value['tets'], label, 'mesh.tets', maxNodeIndex, errors);
+  validateIndexArray(value['surfaceTriangles'], label, 'mesh.surfaceTriangles', maxNodeIndex, errors);
+
+  const tetCount = value['tetCount'];
+  if (typeof tetCount !== 'number' || !Number.isInteger(tetCount) || tetCount < 0) {
+    errors.push(`${label}：mesh.tetCount 必须是非负整数`);
+  } else if (Array.isArray(value['tets']) && value['tets'].length !== tetCount * 4) {
+    errors.push(
+      `${label}：mesh.tets 长度 ${value['tets'].length} 与 tetCount×4（${tetCount * 4}）不一致`,
+    );
+  }
+  const surfaceTriangleCount = value['surfaceTriangleCount'];
+  const surfaceTriangleTotal =
+    typeof surfaceTriangleCount === 'number' &&
+    Number.isInteger(surfaceTriangleCount) &&
+    surfaceTriangleCount >= 0
+      ? surfaceTriangleCount
+      : 0;
+  if (
+    typeof surfaceTriangleCount !== 'number' ||
+    !Number.isInteger(surfaceTriangleCount) ||
+    surfaceTriangleCount < 0
+  ) {
+    errors.push(`${label}：mesh.surfaceTriangleCount 必须是非负整数`);
+  } else if (
+    Array.isArray(value['surfaceTriangles']) &&
+    value['surfaceTriangles'].length !== surfaceTriangleTotal * 3
+  ) {
+    errors.push(
+      `${label}：mesh.surfaceTriangles 长度与 surfaceTriangleCount×3（${surfaceTriangleTotal * 3}）不一致`,
+    );
+  }
+  const groups = value['surfaceGroups'];
+  if (!Array.isArray(groups)) {
+    errors.push(`${label}：mesh.surfaceGroups 必须是数组`);
+  } else {
+    const seenTags = new Set<number>();
+    groups.forEach((group, index) => {
+      const groupLabel = `${label}.mesh.surfaceGroups[${index}]`;
+      if (!isPlainObject(group)) {
+        errors.push(`${groupLabel}：面组必须是对象`);
+        return;
+      }
+      const entityTag = group['entityTag'];
+      if (typeof entityTag !== 'number' || !Number.isInteger(entityTag)) {
+        errors.push(`${groupLabel}：entityTag 必须是整数`);
+      } else if (seenTags.has(entityTag)) {
+        errors.push(`${groupLabel}：entityTag「${entityTag}」重复`);
+      } else {
+        seenTags.add(entityTag);
+      }
+      if (validateIndexArray(group['triangleIndices'], groupLabel, 'triangleIndices', nodeTotal - 1, errors)) {
+        const triangleCount = (group['triangleIndices'] as number[]).length;
+        if (surfaceTriangleTotal > 0 && triangleCount > surfaceTriangleTotal) {
+          errors.push(`${groupLabel}：triangleIndices 数量超过表面三角形总数`);
+        }
+      }
+    });
+  }
+}
+
+/** 校验边界条件条目（阶段 9）。 */
+function validateBoundaryCondition(value: unknown, label: string, errors: string[]): void {
+  if (!isPlainObject(value)) {
+    errors.push(`${label}：边界条件必须是对象`);
+    return;
+  }
+  if (typeof value['id'] !== 'string' || value['id'].trim() === '') {
+    errors.push(`${label}：id 必须是非空字符串`);
+  }
+  const kind = value['kind'];
+  if (typeof kind !== 'string' || !isKnownBoundaryConditionKind(kind)) {
+    errors.push(
+      `${label}：kind「${String(kind)}」不受支持（当前支持：fixed-support），不能静默忽略`,
+    );
+    return;
+  }
+  if (
+    !Array.isArray(value['faceGroupEntityTags']) ||
+    value['faceGroupEntityTags'].some((item) => typeof item !== 'number' || !Number.isInteger(item))
+  ) {
+    errors.push(`${label}：faceGroupEntityTags 必须是整数数组`);
+  }
+}
+
+/** 校验载荷条目（阶段 9）。 */
+function validateLoad(value: unknown, label: string, errors: string[]): void {
+  if (!isPlainObject(value)) {
+    errors.push(`${label}：载荷必须是对象`);
+    return;
+  }
+  if (typeof value['id'] !== 'string' || value['id'].trim() === '') {
+    errors.push(`${label}：id 必须是非空字符串`);
+  }
+  const kind = value['kind'];
+  if (typeof kind !== 'string' || !isKnownLoadKind(kind)) {
+    errors.push(
+      `${label}：kind「${String(kind)}」不受支持（当前支持：force / pressure），不能静默忽略`,
+    );
+    return;
+  }
+  if (
+    !Array.isArray(value['faceGroupEntityTags']) ||
+    value['faceGroupEntityTags'].some((item) => typeof item !== 'number' || !Number.isInteger(item))
+  ) {
+    errors.push(`${label}：faceGroupEntityTags 必须是整数数组`);
+    return;
+  }
+  if (kind === 'force') {
+    const components = value['components'];
+    if (
+      !Array.isArray(components) ||
+      components.length !== 3 ||
+      components.some((item) => typeof item !== 'number' || !Number.isFinite(item))
+    ) {
+      errors.push(`${label}：force.components 必须是长度为 3 的数字数组（N）`);
+    }
+  }
+  if (kind === 'pressure') {
+    const pressure = value['value'];
+    if (typeof pressure !== 'number' || !Number.isFinite(pressure) || pressure <= 0) {
+      errors.push(`${label}：pressure.value 必须是大于 0 的有限数字（MPa）`);
+    }
+  }
+}
+
+/** 校验分析工况（阶段 9，可选字段）。 */
+function validateSimulationCase(value: unknown, label: string, errors: string[]): void {
+  if (!isPlainObject(value)) {
+    errors.push(`${label}：simulation 必须是对象`);
+    return;
+  }
+  for (const key of ['id', 'name', 'meshObjectId'] as const) {
+    const item = value[key];
+    if (typeof item !== 'string' || item.trim() === '') {
+      errors.push(`${label}：simulation.${key} 必须是非空字符串`);
+    }
+  }
+  const conditions = value['boundaryConditions'];
+  if (!Array.isArray(conditions)) {
+    errors.push(`${label}：simulation.boundaryConditions 必须是数组`);
+  } else {
+    conditions.forEach((condition, index) =>
+      validateBoundaryCondition(condition, `${label}.boundaryConditions[${index}]`, errors),
+    );
+  }
+  const loads = value['loads'];
+  if (!Array.isArray(loads)) {
+    errors.push(`${label}：simulation.loads 必须是数组`);
+  } else {
+    loads.forEach((load, index) => validateLoad(load, `${label}.loads[${index}]`, errors));
+  }
+}
 
 /** 判断是否为普通对象（排除 null 与数组）。 */
 export function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -353,6 +617,11 @@ function validateObject(
   }
   if (kind === 'solid') {
     validateSolidSource(value['solid'], label, errors);
+    return;
+  }
+  // 阶段 9：网格对象。
+  if (kind === 'mesh') {
+    validateMeshData(value['mesh'], label, errors);
   }
 }
 
@@ -500,6 +769,44 @@ export function validateProjectFile(value: unknown): ValidationResult {
       warnings.push(
         `对象「${String(object['name'] ?? object['id'])}」引用的材料「${materialId}」在材料快照与内置材料库中都不存在，质量无法计算`,
       );
+    }
+  }
+
+  // 阶段 9：分析工况是可选的，但存在时必须逐条合法。
+  const simulation = document['simulation'];
+  if (simulation !== undefined && simulation !== null) {
+    validateSimulationCase(simulation, 'document.simulation', errors);
+  }
+
+  // 阶段 9：网格与工况的交叉引用检查（引用缺失只警告，与阶段 8 特征引用策略一致）。
+  if (Array.isArray(objects)) {
+    const objectIds = new Set<string>();
+    for (const object of objects) {
+      if (isPlainObject(object) && typeof object['id'] === 'string') {
+        objectIds.add(object['id']);
+      }
+    }
+    for (const object of objects) {
+      if (!isPlainObject(object) || object['kind'] !== 'mesh') {
+        continue;
+      }
+      const mesh = object['mesh'];
+      const label = `对象「${String(object['name'] ?? object['id'])}」`;
+      if (
+        isPlainObject(mesh) &&
+        typeof mesh['sourceObjectId'] === 'string' &&
+        !objectIds.has(mesh['sourceObjectId'])
+      ) {
+        warnings.push(`${label}的网格来源对象「${mesh['sourceObjectId']}」不存在，网格已过期`);
+      }
+    }
+    if (isPlainObject(simulation)) {
+      const meshObjectId = simulation['meshObjectId'];
+      if (typeof meshObjectId === 'string' && !objectIds.has(meshObjectId)) {
+        warnings.push(
+          `分析工况引用的网格对象「${meshObjectId}」不存在，请重新生成网格或更新工况`,
+        );
+      }
     }
   }
 

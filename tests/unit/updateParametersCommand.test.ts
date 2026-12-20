@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { updatePrimitiveParametersCommand } from '../../src/core/modeling/updateParametersCommand';
 import type { PrimitiveModelObject } from '../../src/core/types/document';
+import { createSampleMeshObject } from '../helpers/projectFixtures';
 
 function box(): PrimitiveModelObject {
   return {
@@ -51,19 +52,7 @@ describe('基础几何体参数更新命令', () => {
   });
 
   it('不支持的对象类型给出明确错误', () => {
-    const meshObject = {
-      id: 'mesh-1',
-      name: '网格',
-      kind: 'mesh' as const,
-      parameters: {},
-      transform: {
-        position: [0, 0, 0] as [number, number, number],
-        rotation: [0, 0, 0] as [number, number, number],
-        scale: [1, 1, 1] as [number, number, number],
-      },
-      materialId: null,
-      visible: true,
-    };
+    const meshObject = createSampleMeshObject();
 
     const result = updatePrimitiveParametersCommand(meshObject, { width: 10 });
 

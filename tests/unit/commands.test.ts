@@ -39,11 +39,17 @@ describe('命令注册表', () => {
   });
 
   it('未实现的命令不可用，已实现的命令可用', () => {
-    expect(isCommandEnabled('analysis.mesh')).toBe(false);
-    expect(isCommandEnabled('analysis.solve')).toBe(false);
+    expect(isCommandEnabled('analysis.mesh')).toBe(true);
+    expect(isCommandEnabled('analysis.solve')).toBe(true);
+    expect(isCommandEnabled('analysis.results')).toBe(true);
     expect(isCommandEnabled('edit.undo')).toBe(true);
     expect(isCommandEnabled('view.toggleTree')).toBe(true);
     expect(isCommandEnabled('help.about')).toBe(true);
+  });
+
+  it('阶段 11 的求解与结果命令已实现', () => {
+    expect(getCommand('analysis.solve').phase).toBe('阶段 11');
+    expect(getCommand('analysis.results').phase).toBe('阶段 11');
   });
 
   it('阶段 8 的参数化建模命令已实现', () => {
@@ -61,6 +67,11 @@ describe('命令注册表', () => {
       expect(isCommandEnabled(id)).toBe(true);
       expect(getCommand(id).phase).toBe('阶段 8');
     }
+  });
+
+  it('阶段 9 的前处理命令已实现', () => {
+    expect(isCommandEnabled('analysis.mesh')).toBe(true);
+    expect(getCommand('analysis.mesh').phase).toBe('阶段 9');
   });
 
   it('阶段 6 的撤销与重做命令已实现', () => {

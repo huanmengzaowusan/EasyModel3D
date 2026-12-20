@@ -86,6 +86,7 @@ export const MENUS: MenuConfig[] = [
       { type: 'command', commandId: 'analysis.material' },
       { type: 'command', commandId: 'analysis.mesh' },
       { type: 'command', commandId: 'analysis.solve' },
+      { type: 'command', commandId: 'analysis.results' },
     ],
   },
   {

@@ -9,7 +9,10 @@
 import type { ProjectDocument } from '../types/document';
 
 /** 工程文件容器版本号。 */
-export const PROJECT_FILE_SCHEMA_VERSION = '1.1';
+export const PROJECT_FILE_SCHEMA_VERSION = '1.2';
+
+/** 阶段 8 的工程文件容器版本号，作为迁移链的中间节点。 */
+export const PROJECT_FILE_SCHEMA_VERSION_1_1 = '1.1';
 
 /** 阶段 7 的工程文件容器版本号，作为迁移链的中间节点。 */
 export const PROJECT_FILE_SCHEMA_VERSION_1_0 = '1.0';

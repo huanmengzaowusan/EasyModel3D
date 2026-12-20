@@ -11,6 +11,7 @@ import {
   type Vec3,
 } from '../../src/core/types/document';
 import { createEmptySketch } from '../../src/core/sketch/types';
+import { createSampleMeshData } from '../helpers/projectFixtures';
 
 function createObject(kind: ModelObject['kind'], name: string): ModelObject {
   const base = {
@@ -52,7 +53,7 @@ function createObject(kind: ModelObject['kind'], name: string): ModelObject {
       parameters: {},
     };
   }
-  return { ...base, kind: 'mesh', parameters: {} };
+  return { ...base, kind: 'mesh', mesh: createSampleMeshData(), parameters: {} };
 }
 
 describe('工程文档模型', () => {

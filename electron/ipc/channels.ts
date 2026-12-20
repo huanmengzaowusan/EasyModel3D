@@ -23,6 +23,12 @@ export const IPC_CHANNELS = {
   cadReadWasm: 'cad:read-wasm',
   cadImportStep: 'cad:import-step',
   cadExportStep: 'cad:export-step',
+  simCheckGmsh: 'sim:check-gmsh',
+  simGenerateMesh: 'sim:generate-mesh',
+  simCheckCalculix: 'sim:check-calculix',
+  simRunSolver: 'sim:run-solver',
+  simCancelSolver: 'sim:cancel-solver',
+  simExportResult: 'sim:export-result',
 } as const;
 
 export type IpcChannel = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS];

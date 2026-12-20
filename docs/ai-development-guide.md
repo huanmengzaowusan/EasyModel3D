@@ -22,7 +22,28 @@
 - 颜色、间距、字体、尺寸一律取自 `src/styles/tokens.css`，组件内不写死具体色值。
 - 渲染进程不得访问 Node.js，桌面能力统一通过 `src/core/ipc/bridge.ts` 获取。
 
-## 3. 任务模板
+## 3. 阶段 8 的专项约定
+
+- 所有几何内核调用必须经过 `GeometryKernelAdapter`；`occt/occtAdapter.ts`
+  是唯一直接接触 OpenCascade.js 绑定的文件，界面组件与应用服务不得引用内核实现。
+- 内核操作不抛异常，统一返回 `KernelResult<T>`；未就绪时返回 `NOT_READY`，
+  不得静默失败或吞掉错误。
+- 内核未就绪或加载失败时给出明确提示，基础网格建模不受影响；
+  不得为等待内核而阻塞界面。
+- OpenCascade.js 的 embind 绑定名（`_1` / `_3` / `_15` 等数字后缀）不可臆测，
+  新增绑定必须先在 `tests/unit/occtKernel.test.ts`（真实 wasm）中跑通再用；
+  升级 opencascade.js 版本时必须重跑该测试重新确认。
+- STEP 交换在 Emscripten FS 中固定使用 `/e.stp`、`/i.stp` 短路径
+  （该 wasm 构建对长文件名会错误解释字符串）。
+- 特征 / 布尔 / STEP 等改动文档的操作必须走可撤销命令，
+  且先试算成功再写入文档，不留空对象。
+- 渲染层不依赖业务服务：特征 / 实体的 B-rep 显示网格经
+  `DisplayGeometryProvider` 回调注入，provider 拿不到数据时保留旧网格。
+- 派生形状的重算采用拉取式签名失效（`core/cad/signature.ts`），
+  不新增显式调度器。
+- 内核相关决策记录见 [ADR-0010](decisions/ADR-0010-OpenCascade几何内核集成.md)。
+
+## 4. 任务模板
 
 ```text
 项目：EasyModel 3D
@@ -46,7 +67,7 @@
 5. 未经允许不继续执行下一阶段。
 ```
 
-## 4. 阶段验收输出格式
+## 5. 阶段验收输出格式
 
 1. 现状检查
 2. 任务理解（本次实现什么、不实现什么）

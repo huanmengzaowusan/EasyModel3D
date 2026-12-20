@@ -77,4 +77,61 @@ describe('工程文件序列化', () => {
   it('把文件名中的非法字符替换为下划线', () => {
     expect(suggestFileName('a/b:c')).toBe('a_b_c.em3d');
   });
+
+  it('含网格对象与分析工况的工程序列化后可无损往返（阶段 9）', () => {
+    const document = createSampleDocument();
+    document.objects.push({
+      id: 'mesh-1',
+      name: '网格',
+      kind: 'mesh',
+      transform: { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
+      materialId: null,
+      visible: true,
+      mesh: {
+        sourceObjectId: 'body-1',
+        sourceSignature: 'sig-1',
+        settings: { elementSize: 5 },
+        nodes: [0, 0, 0, 10, 0, 0, 0, 10, 0, 0, 0, 10],
+        nodeCount: 4,
+        tets: [0, 1, 2, 3],
+        tetCount: 1,
+        surfaceTriangles: [0, 1, 2],
+        surfaceTriangleCount: 1,
+        surfaceGroups: [{ entityTag: 1, triangleIndices: [0] }],
+        quality: {
+          tetCount: 1,
+          nodeCount: 4,
+          minVolume: 0.1,
+          maxVolume: 0.1,
+          negativeVolumeCount: 0,
+          minAspectRatio: 1.2,
+          maxAspectRatio: 1.2,
+          meanAspectRatio: 1.2,
+          meshVolume: 0.1,
+        },
+        generator: 'Gmsh 4.13.1',
+      },
+      parameters: {},
+    });
+    document.simulation = {
+      id: 'sim-1',
+      name: '静力学分析',
+      meshObjectId: 'mesh-1',
+      boundaryConditions: [{ id: 'bc-1', kind: 'fixed-support', faceGroupEntityTags: [1] }],
+      loads: [{ id: 'load-1', kind: 'force', faceGroupEntityTags: [1], components: [0, -100, 0] }],
+    };
+
+    const text = serializeProjectFile(document);
+    const parsed = parseProjectJson(text);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) {
+      throw new Error(parsed.errors.join('; '));
+    }
+    const reopened = JSON.parse(text) as unknown;
+    const reopenedDocument = (reopened as { document: typeof document }).document;
+    expect(reopenedDocument.objects[1].kind).toBe('mesh');
+    expect(reopenedDocument.objects[1]).toEqual(document.objects[1]);
+    expect(reopenedDocument.simulation).toEqual(document.simulation);
+    expect(reopenedDocument.schemaVersion).toBe(PROJECT_FILE_SCHEMA_VERSION);
+  });
 });

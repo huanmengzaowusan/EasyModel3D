@@ -1,3 +1,4 @@
+import type { BufferGeometry } from 'three';
 import { getViewportEngine } from '../../engines/renderer';
 import type { TransformMode } from '../../core/types/viewport';
 
@@ -71,5 +72,25 @@ export const viewportController = {
   /** 当前变换工具模式；视口未就绪时为 off。 */
   getTransformMode(): TransformMode {
     return getViewportEngine()?.getTransformMode() ?? 'off';
+  },
+
+  /**
+   * 设置结果云图覆盖层（阶段 11）。
+   *
+   * 视口未就绪时返回 false；几何体的释放由渲染层负责。
+   */
+  setResultOverlay(objectId: string, geometry: BufferGeometry | null): boolean {
+    const engine = getViewportEngine();
+    if (!engine || !engine.ready) {
+      return false;
+    }
+    engine.setResultOverlay(objectId, geometry);
+    return true;
+  },
+
+  /** 查询某对象是否正在显示结果云图。 */
+  hasResultOverlay(objectId: string): boolean {
+    const engine = getViewportEngine();
+    return engine ? engine.hasResultOverlay(objectId) : false;
   },
 };

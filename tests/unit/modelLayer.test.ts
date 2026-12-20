@@ -4,10 +4,10 @@ import { ModelLayer } from '../../src/engines/renderer/modelLayer';
 import { VIEWPORT_PALETTES } from '../../src/engines/renderer/theme';
 import type {
   FeatureModelObject,
-  ModelObject,
   PrimitiveModelObject,
   SketchModelObject,
 } from '../../src/core/types/document';
+import { createSampleMeshObject } from '../helpers/projectFixtures';
 
 function box(id: string, width: number, height: number, depth: number): PrimitiveModelObject {
   return {
@@ -150,9 +150,7 @@ describe('模型图层', () => {
       kind: 'sketch',
       sketch: {
         plane: 'xy',
-        entities: [
-          { id: 'r1', kind: 'rectangle', corner: { x: 0, y: 0 }, width: 10, height: 20 },
-        ],
+        entities: [{ id: 'r1', kind: 'rectangle', corner: { x: 0, y: 0 }, width: 10, height: 20 }],
         constraints: [],
       },
       parameters: {},
@@ -218,20 +216,34 @@ describe('模型图层', () => {
     expect(layer.count).toBe(1);
   });
 
-  it('非基础几何体对象暂不显示', () => {
-    const { layer } = createLayer();
-    const meshObject: ModelObject = {
-      id: 'mesh-1',
-      name: '网格',
-      kind: 'mesh',
-      parameters: {},
-      transform: { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
-      materialId: null,
-      visible: true,
-    };
+  it('阶段 9 网格对象显示为半透明表面与去重线框', () => {
+    const { layer, root } = createLayer();
+    const meshObject = createSampleMeshObject();
 
     layer.reconcile([meshObject]);
 
+    expect(layer.count).toBe(1);
+    expect(root.children).toHaveLength(2);
+    const surface = layer.getMesh('mesh-1')!;
+    expect(surface.userData.objectId).toBe('mesh-1');
+    expect((surface.material as THREE.MeshStandardMaterial).transparent).toBe(true);
+    expect(layer.getPickableMeshes()).toHaveLength(1);
+  });
+
+  it('网格显隐与删除时线框同步，卸载后不残留', () => {
+    const { layer, root } = createLayer();
+    const meshObject = createSampleMeshObject();
+    layer.reconcile([meshObject]);
+    const wireframe = root.children.find((child) => child.name === 'mesh-1-wireframe');
+    expect(wireframe).toBeTruthy();
+
+    const hidden = { ...meshObject, visible: false };
+    layer.reconcile([hidden]);
+    expect(layer.getMesh('mesh-1')!.visible).toBe(false);
+    expect(wireframe!.visible).toBe(false);
+
+    layer.reconcile([]);
+    expect(root.children).toHaveLength(0);
     expect(layer.count).toBe(0);
   });
 });

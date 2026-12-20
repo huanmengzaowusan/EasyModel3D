@@ -55,6 +55,12 @@ export interface DocumentState {
    * 替换后若当前选中对象已不存在，会同步清理选中状态。
    */
   replaceObjects: (objects: ModelObject[]) => void;
+  /**
+   * 写入分析工况；传入 null 表示清除。
+   *
+   * 工况属于工程级数据，不在建模对象列表内，单独提供入口。
+   */
+  setSimulation: (simulation: ProjectDocument['simulation']) => void;
   /** 标记工程存在未保存修改。 */
   markDirty: () => void;
   /** 标记工程已保存到指定文件，并清除修改标记。 */
@@ -191,17 +197,32 @@ export const useDocumentStore = create<DocumentState>()((set, get) => ({
     if (!state.document.objects.some((item) => item.id === id)) {
       return false;
     }
-    set((current) => ({
-      document: {
-        ...current.document,
-        objects: current.document.objects.filter((item) => item.id !== id),
-      },
-      // 删除的正是当前选中对象时必须清理选择，避免属性面板残留旧引用。
-      selectedObjectId: current.selectedObjectId === id ? null : current.selectedObjectId,
-      secondarySelectedObjectId:
-        current.secondarySelectedObjectId === id ? null : current.secondarySelectedObjectId,
-      dirty: true,
-    }));
+    set((current) => {
+      const objects = current.document.objects.filter((item) => item.id !== id);
+      const simulation = current.document.simulation;
+      // 工况依赖网格，网格又依赖源对象；任一被删除都清除工况，避免悬空引用。
+      const meshInvalidated =
+        simulation !== undefined &&
+        (simulation.meshObjectId === id ||
+          objects.some(
+            (item) =>
+              item.kind === 'mesh' &&
+              item.mesh.sourceObjectId === id &&
+              item.id === simulation.meshObjectId,
+          ));
+      return {
+        document: {
+          ...current.document,
+          objects,
+          ...(meshInvalidated ? { simulation: undefined } : {}),
+        },
+        // 删除的正是当前选中对象时必须清理选择，避免属性面板残留旧引用。
+        selectedObjectId: current.selectedObjectId === id ? null : current.selectedObjectId,
+        secondarySelectedObjectId:
+          current.secondarySelectedObjectId === id ? null : current.secondarySelectedObjectId,
+        dirty: true,
+      };
+    });
     return true;
   },
   replaceObjects: (objects) =>
@@ -223,6 +244,11 @@ export const useDocumentStore = create<DocumentState>()((set, get) => ({
         dirty: true,
       };
     }),
+  setSimulation: (simulation) =>
+    set((current) => ({
+      document: { ...current.document, simulation },
+      dirty: true,
+    })),
   markDirty: () => set({ dirty: true }),
   markSaved: (filePath) => set({ currentFilePath: filePath, dirty: false }),
   loadDocument: (document, filePath) =>

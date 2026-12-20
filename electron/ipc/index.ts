@@ -2,6 +2,9 @@ import { BrowserWindow, app, ipcMain } from 'electron';
 import { IPC_CHANNELS } from './channels';
 import { registerProjectIpcHandlers } from './project';
 import { registerCadIpcHandlers } from './cad';
+import { registerSimulationIpcHandlers } from './simulation';
+import { registerSolverIpcHandlers } from './solver';
+import { registerResultExportIpcHandlers } from './resultExport';
 import { confirmClose } from './windowClose';
 import type { AppRuntimeInfo } from './types';
 
@@ -60,4 +63,7 @@ export function registerIpcHandlers(getWindow: () => BrowserWindow | null): void
 
   registerProjectIpcHandlers(getWindow);
   registerCadIpcHandlers(getWindow);
+  registerSimulationIpcHandlers();
+  registerSolverIpcHandlers();
+  registerResultExportIpcHandlers(getWindow);
 }

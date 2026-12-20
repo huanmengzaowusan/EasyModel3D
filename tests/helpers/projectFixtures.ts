@@ -1,5 +1,8 @@
 import { PROJECT_FILE_SCHEMA_VERSION } from '../../src/core/project/schema';
 import type { ProjectDocument } from '../../src/core/types/document';
+import { createTransform } from '../../src/core/types/document';
+import type { MeshData } from '../../src/core/simulation/types';
+import type { MeshModelObject } from '../../src/core/types/document';
 
 /** 构造一个包含长方体的工程文档。 */
 export function createSampleDocument(): ProjectDocument {
@@ -56,4 +59,48 @@ export function createLegacyFlatFileText(): string {
     null,
     2,
   );
+}
+
+/** 构造一份质量良好的最小网格数据（单个单位四面体 + 一个面组），供测试复用。 */
+export function createSampleMeshData(overrides: Partial<MeshData> = {}): MeshData {
+  return {
+    sourceObjectId: 'body-1',
+    sourceSignature: 'sig-1',
+    settings: { elementSize: 5 },
+    nodes: [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+    nodeCount: 4,
+    tets: [0, 1, 2, 3],
+    tetCount: 1,
+    surfaceTriangles: [0, 1, 2],
+    surfaceTriangleCount: 1,
+    surfaceGroups: [{ entityTag: 1, triangleIndices: [0] }],
+    quality: {
+      tetCount: 1,
+      nodeCount: 4,
+      minVolume: 1 / 6,
+      maxVolume: 1 / 6,
+      negativeVolumeCount: 0,
+      minAspectRatio: 1.2,
+      maxAspectRatio: 1.5,
+      meanAspectRatio: 1.35,
+      meshVolume: 1 / 6,
+    },
+    generator: 'Gmsh test',
+    ...overrides,
+  };
+}
+
+/** 构造一个携带网格数据的网格对象，供测试复用。 */
+export function createSampleMeshObject(overrides: Partial<MeshModelObject> = {}): MeshModelObject {
+  return {
+    id: 'mesh-1',
+    name: '网格',
+    kind: 'mesh',
+    transform: createTransform(),
+    materialId: null,
+    visible: true,
+    mesh: createSampleMeshData(),
+    parameters: {},
+    ...overrides,
+  };
 }

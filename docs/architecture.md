@@ -6,9 +6,9 @@
 EasyModel 3D
 ├── 桌面应用层        electron/main.ts、electron/preload.ts、electron/ipc/
 ├── 用户界面层        src/components/
-├── 应用服务层        src/modules/（视口、建模、选择、工程持久化、材料、属性服务）
-├── 核心领域层        src/core/（类型、命令注册表、工程文件格式、单位、材料、几何属性、IPC 契约）
-├── 计算引擎层        src/engines/renderer/（Three.js 渲染引擎）、src/engines/geometry/
+├── 应用服务层        src/modules/（视口、建模、选择、工程持久化、材料、属性、CAD、仿真服务）
+├── 核心领域层        src/core/（类型、命令注册表、工程文件格式、单位、材料、几何属性、草图与求解器、CAD 特征、仿真数据/输入/结果、IPC 契约）
+├── 计算引擎层        src/engines/renderer/（Three.js 渲染引擎）、src/engines/geometry/、src/engines/kernel/（OpenCascade.js 几何内核）；外部进程 Gmsh / CalculiX 由主进程受控调用
 └── 数据层            src/stores/ + 工程文件（.em3d）+ 材料库（materials.json）
 ```
 
@@ -56,11 +56,14 @@ src/
 │   ├── units/     单位换算（长度 / 面积 / 体积 / 质量 / 密度，全软件唯一换算入口）
 │   ├── materials/ 材料数据结构、校验与材料库读取
 │   ├── properties/几何属性解析计算（体积 / 表面积 / 重心 / 质量）
+│   ├── sketch/    草图数据模型、12 种约束的 LM 数值求解器、画布映射与轮廓提取
+│   ├── cad/       CAD 特征与实体类型、参数校验、对象签名与依赖查询
 │   ├── project/   工程文件格式（schema、序列化、校验、迁移）
+│   ├── simulation/ 仿真类型、MSH 解析、网格质量、工况校验、.inp 生成、FRD 解析、梁理论基准
 │   ├── commands/  命令注册表
 │   └── ipc/       渲染进程访问桌面能力的入口
-├── engines/       计算引擎（renderer：Three.js 场景、相机、控制、拾取与资源管理；geometry：显示几何体与网格实测）
-├── modules/       应用服务（viewport / modeling / selection / project / materials / properties）
+├── engines/       计算引擎（renderer：Three.js 场景、相机、控制、拾取与资源管理；geometry：显示几何体与网格实测；kernel：几何内核适配层与 OpenCascade.js 实现）
+├── modules/       应用服务（viewport / modeling / selection / project / materials / properties / cad / simulation）
 ├── stores/        Zustand 状态
 ├── styles/        设计 token 与全局样式
 └── types/         全局类型声明（Electron 桥接契约）
@@ -238,9 +241,129 @@ engines/geometry/meshMeasurement（网格实测，Three.js 适配层）
 
 详细决策见 [ADR-0009](decisions/ADR-0009-材料库与工程属性计算.md)。
 
-## 14. 后续阶段规划
+## 14. 参数化 CAD 分层（阶段 8）
 
-- 阶段 8：所有几何内核调用经 `GeometryKernelAdapter`，UI 组件不得直连内核 API；
-  届时用精确 B-rep 结果替换阶段 7 的解析计算。
-- 阶段 9 ~ 11：CAE 前处理、求解与后处理，直接复用阶段 7 的材料物性。
-- 阶段 12：工程格式随几何 / 网格 / 求解数据扩展，届时新增 manifest 段与迁移规则。
+```text
+菜单 / 工具栏 / 模型树 / 草图编辑器 / 特征对话框 / 属性面板
+        ↓
+cadService（应用服务：草图、特征、布尔、STEP 的唯一入口，全部经可撤销命令）
+        ↓                    ↓
+UpdateSketchCommand 等      kernelService → GeometryKernelAdapter（懒加载单例）
+（历史命令，可撤销）                ↓
+        ↓                  OcctKernel（唯一接触 OpenCascade.js 绑定的文件）
+useDocumentStore.document.objects  ← 唯一数据源
+        ↓
+ModelLayer ← DisplayGeometryProvider（shapeService.getGeometry 提供内核 B-rep 网格）
+        ↓
+shapeService（形状求值 + 求值签名三级缓存：形状 / 几何 / 测量）
+        ↓
+core/cad（特征与实体类型、参数校验、签名与依赖）
+core/sketch（数据模型、LM 求解器、轮廓提取）
+```
+
+- **内核隔离**：`GeometryKernelAdapter` 是计算引擎层对外唯一入口，
+  `occt/occtAdapter.ts` 是唯一直接接触 OpenCascade.js 绑定的文件；
+  界面组件与应用服务不得引用内核实现（落实 ADR-0003 约定）。
+  详细决策见 [ADR-0010](decisions/ADR-0010-OpenCascade几何内核集成.md)。
+- **懒加载**：应用启动不加载内核（wasm 约 65 MB），首次使用草图特征 /
+  布尔 / STEP 功能时才加载；并发 `ensureReady` 共享同一次加载，
+  失败后记录错误不自动重试；状态经 `kernelService.subscribe` 广播到状态栏与属性面板。
+- **结果对象模式**：内核层不抛异常，统一返回 `KernelResult<T>`；
+  未就绪时返回 `NOT_READY`，内核求值失败不留空对象（特征创建先试算再入库）。
+- **拉取式依赖失效**：没有显式重算调度器。对象签名
+  （`core/cad/signature.ts`，FNV-1a，含依赖草图与布尔来源的递归聚合，
+  循环依赖返回 `cycle:<id>`）变化即缓存失效，
+  下一次 `resolveShape / prepareGeometries / getGeometry` 时才重新求值。
+- **显示注入**：渲染层不依赖业务服务。`ModelLayer` 通过 `DisplayGeometryProvider`
+  回调取得特征/实体的 B-rep 显示网格；provider 拿不到数据时保留旧网格，
+  只同步显隐与变换，等内核就绪后的下一次同步再替换。
+  草图以二维线框显示，不参与拾取。
+- **STEP 交换**：内核在 Emscripten FS 中固定使用短路径 `/e.stp`、`/i.stp`
+  （规避 wasm 长文件名缺陷）；磁盘读写由主进程
+  `electron/ipc/cad.ts` 完成（文件对话框 + 原子写入）；
+  多实体 STEP 按 `solidIndex` 拆分为多个对象，STEP 文本随工程保存。
+- **范围边界**：基础几何体（长方体/球/圆柱/圆锥）仍走阶段 3 的
+  参数化网格与解析公式；内核 `createPrimitive` 为后续统一预留。
+
+## 15. CAE 前处理与求解分层（阶段 9 ~ 10）
+
+### 前处理链路（阶段 9，已接入界面）
+
+```text
+工程文档中的实体对象（基础几何体 / 特征 / 实体）
+        ↓
+AnalysisDialog（分析 → 前处理：Gmsh 检测、单元尺寸、面组选择）
+        ↓
+meshService（内核导出 STEP → 受控 IPC 调用 gmsh CLI → MSH 2.2 解析 → Tet4 质量）
+        ↓
+MeshModelObject（写入工程；视口显示为半透明表面 + 去重线框）
+        ↓
+caseService / caseEditor（固定约束、集中力、压力，引用完整性校验）
+        ↓
+document.simulation（工程级单工况，随工程持久化）
+```
+
+### 求解链路（阶段 10，核心链路）
+
+```text
+工程文档（mesh 对象 + simulation 工况 + 材料快照）
+        ↓
+core/simulation/validator（纯函数就绪性校验，错误阻断）
+        ↓
+core/simulation/inpWriter（SimulationCase + MeshData → CalculiX .inp）
+        ↓
+simulationService（应用服务，唯一求解入口）
+        ↓
+preload 受控 API（window.em3d.simulation.solve）
+        ↓
+主进程 electron/ipc/solver.ts（写临时 .inp → spawn ccx → 超时/取消/日志/退出码）
+        ↓
+真实 CalculiX 输出 job.frd / job.dat
+        ↓
+core/simulation/frdParser（解析位移与应力，不生成模拟数据）
+```
+
+- 单位全链路统一：mm、N、MPa；材料库密度 g/cm³ 写入 `.inp` 前换算为 t/mm³。
+- 固定约束、集中力与压力全部转换为节点自由度：面组未知、节点冲突、翻转单元、
+  缺少弹性参数都直接报错，不允许静默忽略载荷。
+- 压力方向按网格质心判定外法向再取反（压入表面），并在 `.inp` 中记录来源信息。
+- 主进程只接受 `.inp` 文本与合法任务名，不信任渲染进程传入的文件路径；
+  临时目录默认清理，`keepFiles` 仅用于复现调试。
+- `electron/ipc/simulation.ts`（阶段 9）以同样方式受控调用 Gmsh CLI 生成 MSH 2.2；
+  `core/simulation/mshParser.ts` 与 `meshQuality.ts` 负责解析与质量统计；
+  `meshService.buildMeshDataFromMsh` 是界面与解析之间的纯函数边界，
+  拒绝空网格、翻转单元与非法尺寸，解析出的面组 tag 直接作为约束/载荷施加目标。
+- 求解结果为真实求解器输出：解析失败、退出码异常、结果文件缺失都返回明确错误。
+  详细决策见 [ADR-0011](decisions/ADR-0011-Gmsh网格生成集成.md) 与
+  [ADR-0012](decisions/ADR-0012-CalculiX求解器集成.md)。
+
+### 后处理链路（阶段 11）
+
+```text
+真实 CalculiX job.frd
+        ↓
+core/simulation/frdParser（阶段 10 解析）
+        ↓
+core/simulation/resultModel（1 基编号 → 0 基索引；单元应力 → 节点平均；极值）
+        ↓
+stores/resultStore（会话级结果状态：result / field / deformationScale / overlayVisible）
+        ↓
+modules/simulation/resultService.syncResultOverlay
+        ↓
+engines/geometry/resultDisplayGeometry（变形 + 顶点色，原始网格不变）
+        ↓
+ModelLayer.setResultOverlay（云图覆盖层；线框仍显示未变形网格）
+```
+
+- 图例与数值范围来自真实结果数据（`core/postprocess/colormap.ts`，jet 色带），
+  在三维视口右侧显示；场量、变形比例在 `ResultsDialog` 中控制。
+- 结果不写入 `.em3d`：网格被删除或源对象签名变化时结果标记为过期，
+  云图自动清除，导出被禁用。
+- 导出（位移/应力 CSV、Markdown 分析报告）经 `sim:export-result` 受控 IPC，
+  由主进程保存对话框 + 原子写入完成，渲染进程不直接访问文件系统。
+- 详细决策见 [ADR-0013](decisions/ADR-0013-后处理与结果数据模型.md)。
+
+## 16. 后续阶段规划
+
+- 阶段 12：工程格式随求解结果扩展（结果持久化、多工况），届时新增 manifest 段与
+  迁移规则；打包发布与安装器验证。

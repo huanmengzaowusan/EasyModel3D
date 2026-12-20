@@ -2,16 +2,16 @@
 
 ## 1. 测试分层
 
-| 层级       | 工具                     | 检查内容                                           |
-| ---------- | ------------------------ | -------------------------------------------------- |
-| 单元测试   | Vitest                   | 参数计算、单位换算、序列化、命令注册表、状态存储   |
-| 组件测试   | Vitest + Testing Library | 菜单栏、工具栏、模型树、属性面板、状态栏、整体布局 |
-| 集成测试   | Vitest + Testing Library | 菜单命令与布局状态联动                             |
-| 引擎测试   | Vitest                   | 场景构建、相机适配、引擎生命周期与资源释放         |
-| 实机验证   | Electron 离屏脚本        | 真实 WebGL 渲染、鼠标交互、窗口缩放、截图取证      |
-| 端到端测试 | Playwright（规划中）     | 新建、建模、保存、重新打开                         |
-| 几何测试   | 规划中（阶段 8）         | 布尔运算、体积和边界                               |
-| 求解验证   | 规划中（阶段 10）        | 解析解对比、网格收敛                               |
+| 层级       | 工具                     | 检查内容                                                  |
+| ---------- | ------------------------ | --------------------------------------------------------- |
+| 单元测试   | Vitest                   | 参数计算、单位换算、序列化、命令注册表、状态存储          |
+| 组件测试   | Vitest + Testing Library | 菜单栏、工具栏、模型树、属性面板、状态栏、整体布局        |
+| 集成测试   | Vitest + Testing Library | 菜单命令与布局状态联动                                    |
+| 引擎测试   | Vitest                   | 场景构建、相机适配、引擎生命周期与资源释放                |
+| 实机验证   | Electron 离屏脚本        | 真实 WebGL 渲染、鼠标交互、窗口缩放、截图取证             |
+| 几何测试   | Vitest + 真实 wasm       | 几何内核操作解析基准：布尔运算、体积、STEP 往返（阶段 8） |
+| 端到端测试 | Playwright（规划中）     | 新建、建模、保存、重新打开                                |
+| 求解验证   | Vitest + 真实 CalculiX   | 悬臂梁解析解对比、网格收敛（阶段 10，需本机安装 ccx）     |
 
 ## 2. 阶段 1 测试用例与结果
 
@@ -300,3 +300,102 @@
 - [x] 两阶段 `consoleErrors` 均为空。
 - [x] 截图：`phase7-material-assigned.png`、`phase7-material-library.png`、
       `phase7-saved.png`、`phase7-reopened.png`。
+
+## 17. 阶段 8 测试用例与结果
+
+执行命令：`npm run test`（Vitest 5，jsdom 环境）
+
+| 文件                                           | 用例 | 覆盖内容                                                                                                                                                                                                                                                            | 结果 |
+| ---------------------------------------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| `tests/unit/occtKernel.test.ts`                | 21   | **加载真实 wasm**（约 65 MB，Node 直读 node_modules）：四种基础体解析基准、布尔并 / 差 / 交与不相交通过 `OPERATION_FAILED` 报错、拉伸（闭合回路 / 内孔 / 圆轮廓）、旋转环、变换缩放与平移、精确测量、网格离散、STEP 导出 → 重导入往返、`NOT_READY` 与加载失败不重试 | 通过 |
+| `tests/unit/sketchSolver.test.ts`              | 24   | 12 种约束逐一求解收敛、水平 / 垂直 / 平行 / 垂直相交 / 相等 / 距离 / 半径 / 直径 / 角度 / 固定 / 点在线上、求和不修改原对象、非法约束与不可满足情形进 `unsatisfied`、参考与禁用约束不参与求解、正值钳制、残差与迭代信息                                             | 通过 |
+| `tests/unit/cadService.test.ts`                | 19   | 注入内核替身：草图创建与更新可撤销、命名递增、特征创建（默认 20 mm / 轴传递 / 求值失败明确报错不留空对象）、布尔运算（成功入库 / 非法来源拒绝）、STEP 导入按 `solidIndex` 拆分、取消与无桥接时明确报错、导出经内核写盘、签名变化触发重新求值                        | 通过 |
+| `tests/unit/shapeService.test.ts`              | 7    | 拉伸体积解析基准、草图变化后特征自动重估、特征参数变化自动重估、布尔来源变化自动重估、缩放感知测量、`NOT_READY`、缺少草图明确报错                                                                                                                                   | 通过 |
+| `tests/unit/cadSignature.test.ts`              | 6    | 参数变化改变签名、依赖草图变化改变签名、布尔来源变化改变签名、循环依赖返回 `cycle:` 标记、`listDependents` 正向查询                                                                                                                                                 | 通过 |
+| `tests/unit/cadParameters.test.ts`             | 6    | 特征参数规格（拉伸 mm / 旋转°）、越界与非法值拒绝、`UpdateParametersCommand` 特征路径、草图与实体无参数时的明确提示                                                                                                                                                 | 通过 |
+| `tests/unit/sketchView.test.ts`                | 10   | 包围盒覆盖全部实体、空草图默认范围、视图盒 Y 轴翻转、屏幕坐标转换、可约束点列表（直线端点 / 圆心 / 矩形角点）、约束草稿的参数校验（重合两点 / 距离数值 / 半径需选圆 / 水平需选线 / 固定记录坐标）                                                                   | 通过 |
+| `tests/components/SketchEditor.test.tsx`       | 6    | 空状态提示、矩形工具两次落点生成实体、直线工具需两次落点、求解后收敛结论、保存后写入工程文档、关闭按钮退出编辑器                                                                                                                                                    | 通过 |
+| `tests/unit/modelLayer.test.ts`（更新）        | +9   | 草图线框显示与高亮、特征 / 实体经 `DisplayGeometryProvider` 注入网格、provider 返回 null 时保留旧网格、移除与释放                                                                                                                                                   | 通过 |
+| `tests/unit/document.test.ts`（更新）          | +3   | 草图 / 特征 / 实体对象分组与类型守卫                                                                                                                                                                                                                                | 通过 |
+| `tests/unit/projectValidator.test.ts`（更新）  | +6   | 草图 / 特征 / 实体载荷校验、依赖引用警告、非法平面与向量报错                                                                                                                                                                                                        | 通过 |
+| `tests/unit/projectMigrations.test.ts`（更新） | +1   | 1.0 → 1.1 迁移                                                                                                                                                                                                                                                      | 通过 |
+| `tests/unit/commands.test.ts`（更新）          | +2   | 阶段 8 的 CAD 命令已实现、未实现命令保持禁用标注（分析求解仍为「未实现」）                                                                                                                                                                                          | 通过 |
+| `tests/unit/propertiesService.test.ts`（更新） | +1   | 内核对象属性不进入解析计算通道                                                                                                                                                                                                                                      | 通过 |
+
+阶段 8 新增 **8 个测试文件、99 个用例**（另有多处既有用例随 schema 1.1 更新）。
+
+合计：**54 个测试文件、410 个用例全部通过**（阶段 1 ~ 阶段 7 的用例保持通过）。
+
+### 几何内核测试环境约定
+
+- `occtKernel.test.ts` 通过 `bootstrap.node` 直接读取
+  `node_modules/opencascade.js/dist/opencascade.wasm.wasm`，
+  加载真实 65 MB wasm（超时 120 秒），不走任何模拟实现。
+- 数值断言使用解析基准：长方体体积 = w·h·d、球体积 = 4/3·π·r³、
+  圆柱体积 = π·r²·h、圆环体积 = 2π²·R·r²、布尔结果与集合运算一致；
+  STEP 往返以重导入后的测量值回归验证。
+
+## 18. 实机验收（阶段 8）
+
+> 结果见任务执行记录：`npm run capture:cad` 报告写入 `screenshots/phase8-report.json`。
+
+## 19. 阶段 9 ~ 10：CAE 数据链路与求解验证
+
+执行命令：`npm run test`（全量）；真实求解器验证：
+`npm run test:solver`，并设置 `EM3D_CCX_PATH=<ccx.exe 完整路径>`
+（也可把 ccx 加入 PATH）。未检测到求解器时该用例明确跳过，不伪造结果。
+
+真实 Gmsh 网格验证：先用 `python scripts/verify-gmsh-real.py <output.msh>` 生成
+MSH 2.2，再执行 `npm run test:gmsh`，并设置 `EM3D_GMSH_MSH=<output.msh 完整路径>`。
+未提供文件时该用例明确跳过。
+
+### 前处理界面与工作流（阶段 9）
+
+| 文件                                       | 用例 | 覆盖内容                                                                      | 结果                  |
+| ------------------------------------------ | ---- | ----------------------------------------------------------------------------- | --------------------- |
+| `tests/unit/caseEditor.test.ts`            | 4    | 工况创建、面组去重、非法力/压力拒绝、条目删除与带单位摘要                     | 通过                  |
+| `tests/unit/meshService.test.ts`           | 5    | MSH → MeshData、面组/质量/生成器、格式错误、空网格、翻转单元与非法尺寸        | 通过                  |
+| `tests/unit/meshDisplayGeometry.test.ts`   | 2    | 表面几何索引与共边去重线框                                                    | 通过                  |
+| `tests/components/Analysis.test.tsx`       | 3    | Gmsh 状态与源对象显示、生成网格后展示质量并保存工况、未选面组添加载荷明确报错 | 通过                  |
+| `tests/unit/documentStore.test.ts`（更新） | +2   | 写入工况标记未保存、删除网格或源对象清除工况引用                              | 通过                  |
+| `tests/unit/modelLayer.test.ts`（更新）    | +2   | 网格半透明表面与线框显示、显隐/删除同步                                       | 通过                  |
+| `tests/unit/commands.test.ts`（更新）      | +1   | `analysis.mesh` 由「未实现」转为已实现，`analysis.solve` 保持未实现           | 通过                  |
+| `tests/integration/gmshReal.test.ts`       | 3    | **真实 Gmsh 5.0** 生成 MSH 2.2 解析：节点/单元、质量、面组与生成器可追溯      | 通过（已配置 MSH 时） |
+
+| 文件                                     | 用例 | 覆盖内容                                                                                      | 结果                  |
+| ---------------------------------------- | ---- | --------------------------------------------------------------------------------------------- | --------------------- |
+| `tests/unit/mshParser.test.ts`           | 9    | MSH 2.2 解析、面组分组、损坏节点/单元引用与非 Tet4 元素上报                                   | 通过                  |
+| `tests/unit/meshQuality.test.ts`         | 8    | Tet4 带符号体积、翻转检测、长宽比与网格化体积                                                 | 通过                  |
+| `tests/unit/simulationValidator.test.ts` | 13   | 工况就绪性、未知 BC/载荷、面组引用、过期网格、材料缺失与非致命警告                            | 通过                  |
+| `tests/unit/inpWriter.test.ts`           | 4    | `.inp` 结构、材料与密度单位、集中力合力核对、压力面积换算、**1 基节点编号回归**、非法输入阻断 | 通过                  |
+| `tests/unit/frdParser.test.ts`           | 5    | FRD 固定列宽与宽松格式、von Mises 极值、**CalculiX 额外 ALL 分量**、缺失块报错                | 通过                  |
+| `tests/unit/cantileverTheory.test.ts`    | 3    | 矩形截面梁 I / 挠度 / 弯曲应力解析解与相对误差                                                | 通过                  |
+| `tests/integration/solverReal.test.ts`   | 1    | **真实 ccx 2.22** 求解悬臂梁：粗网格误差 62.3% → 细网格 17.1%，误差随网格加密下降；应力同量级 | 通过（已配置 ccx 时） |
+
+### 求解器验证环境约定
+
+- 求解器为外部进程，用户需自行安装 CalculiX（GPL）；应用不捆绑 ccx 二进制。
+- 真实集成用例生成规则四面体基准网格（不依赖 Gmsh），写临时 `.inp` 后调用真实 ccx，
+  解析真实 `.frd`，并与 Euler–Bernoulli 解析解比较。
+- 线性 Tet4 常应变单元在弯曲问题中明显偏硬，因此验收采用「误差随网格加密下降」
+  与细网格误差阈值，而不是要求粗网格直接达到梁理论精度。
+- `EM3D_DEBUG_KEEP=1` 可保留临时工作目录以便复现；默认自动清理。
+
+### 后处理与报告（阶段 11）
+
+| 文件                                          | 用例 | 覆盖内容                                                                                     | 结果 |
+| --------------------------------------------- | ---- | -------------------------------------------------------------------------------------------- | ---- |
+| `tests/unit/resultModel.test.ts`              | 12   | 1 基节点号 → 0 基索引映射、位移量值、单元应力节点平均、极值、越界节点号失败、越界单元号警告、场量取值、范围、过期判定 | 通过 |
+| `tests/unit/colormap.test.ts`                 | 6    | jet 端点蓝低红高、非有限值与常量场取中点、CSS 渐变、图例刻度两端覆盖                        | 通过 |
+| `tests/unit/csvExport.test.ts`                | 4    | 位移 CSV 表头单位 / 行数 / 1 基节点号、数值抽查；应力 CSV 与无应力结果返回 null             | 通过 |
+| `tests/unit/report.test.ts`                   | 3    | 报告含求解器版本、网格信息、边界条件与载荷、材料、单位、极值节点号 1 基；无应力/无材料/版本未知时如实说明 | 通过 |
+| `tests/unit/resultDisplayGeometry.test.ts`    | 5    | 变形比例 1/0/2 的顶点位置、原始 `MeshData` 不被修改、顶点色与色带一致、表面三角形索引、缺场量返回 null | 通过 |
+| `tests/unit/modelLayer.test.ts`（更新）       | +3   | 云图覆盖层创建/替换/清除、覆盖层隐藏半透明表面、对象删除时同步清理覆盖层                      | 通过 |
+| `tests/unit/commands.test.ts`（更新）         | +1   | `analysis.solve` / `analysis.results` 由「未实现」转为已实现（阶段 11）                      | 通过 |
+| `tests/components/ResultsDialog.test.tsx`     | 6    | 空态指引、求解信息与 1 基极值节点号、场量/变形比例/云图开关写入状态、导出调用与状态提示、无应力导出禁用、过期警告与导出禁用 | 通过 |
+| `tests/integration/solverReal.test.ts`        | 1    | 真实求解链路（阶段 10 建立的入口）；结果展示链路可由 resultModel / resultDisplayGeometry 单测覆盖 | 通过（已配置 ccx 时） |
+
+真实求解器下的云图端到端验证约定：在装有 `ccx.exe` 的机器执行
+`npm run test:solver`（`EM3D_CCX_PATH=<ccx.exe 完整路径>`）确认求解链路后，
+启动应用执行「分析 → 前处理 → 生成网格 → 定义约束与载荷 → 分析 → 求解」，
+检查视口云图、图例数值范围、变形显示与 CSV / 报告导出内容一致。

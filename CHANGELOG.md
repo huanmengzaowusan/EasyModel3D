@@ -2,6 +2,122 @@
 
 本文件记录 EasyModel 3D 的显著变更，格式参考 Keep a Changelog。
 
+## [0.11.0] — 阶段 11：后处理和报告
+
+### 新增
+
+- 结果数据模型（`src/core/simulation/resultModel.ts`）：
+  - FRD 解析结果 → 网格对齐：位移按 1 基节点号映射到 0 基节点索引（越界直接失败），
+    计算每节点位移量值；
+  - 单元 von Mises 应力按相邻单元平均为节点应力（单元号越界跳过并警告，
+    孤儿节点记 0 并警告）；
+  - 极值（最大合位移、von Mises 最大/最小）含节点位置；过期判定依据
+    `meshSourceSignature` 与节点/单元数。
+- 后处理纯函数（`src/core/postprocess/`）：
+  - `colormap.ts`：jet 色带（蓝低红高）、图例 CSS 渐变与刻度；
+  - `csvExport.ts`：节点位移 CSV（mm）与节点 von Mises CSV（MPa），1 基节点号、
+    表头带单位；
+  - `report.ts`：Markdown 分析报告（求解器版本、网格信息、材料、边界条件与载荷、
+    结果摘要、警告、教学用途适用范围说明）。
+- 结果云图渲染：
+  - `src/engines/geometry/resultDisplayGeometry.ts`：变形 + 顶点色云图几何，
+    不修改 `MeshData` 与结果数据；
+  - `ModelLayer.setResultOverlay`：云图覆盖层生命周期由渲染层管理（替换/清除释放
+    GPU 资源），覆盖层存在时隐藏半透明表面、保留未变形线框对照；
+  - `ViewportEngine` / `viewportController` 转发；对象删除时覆盖层同步清理。
+- 结果状态与应用服务：
+  - `src/stores/resultStore.ts`：会话级结果、场量、变形比例（1 = 真实比例，
+    0 ~ 20 可调）与云图开关；
+  - `src/modules/simulation/resultService.ts`：`solveAndStore`（求解 → 结果建模 →
+    状态 → 云图）、`syncResultOverlay`（结果/场量/比例/网格变化时重建）、
+    CSV 与报告导出（结果过期时禁用）。
+- 界面：
+  - 「分析 → 求解」启用（`analysis.solve`）：真实调用 CalculiX，成功后自动打开
+    结果面板；「分析 → 结果查看」（`analysis.results`）打开 `ResultsDialog`；
+  - `ResultsDialog`：求解信息、极值（节点号 1 基）、场量选择（无应力结果时
+    von Mises 禁用）、变形比例滑块与真实比例按钮、数值范围、过期警告、
+    三类导出与求解日志；
+  - 视口右侧图例：随场量与结果更新，端点数值与数据范围一致。
+- 导出 IPC（`sim:export-result`）：渲染进程提交内容与默认文件名，主进程弹出
+  保存对话框（CSV / Markdown 过滤器）并原子写入；preload 受控暴露 `exportResult`。
+- 文档：ADR-0013（后处理与结果数据模型），更新架构、需求、数据格式、API、测试计划。
+
+### 测试
+
+- 新增 6 个测试文件：结果数据模型（12）、颜色映射（6）、CSV 导出（4）、
+  分析报告（3）、云图几何（5）、结果面板组件（6）；更新模型图层与命令测试。
+- 全量 `npm test`：519 个用例通过（无 ccx / gmsh 时真实集成用例明确跳过）；
+  `typecheck`、`lint`、`build` 全部通过。
+- 真实求解器下的云图端到端验收需在装有 `ccx.exe` 的机器执行
+  `npm run test:solver` 后按 README 步骤实机检查（见 `docs/test-plan.md`）。
+
+## [0.9.0] — 阶段 9：CAE 前处理界面；阶段 10：静力学求解核心链路
+
+### 新增
+
+- 阶段 9（前处理界面与工作流，本次补齐）：
+  - `src/components/AnalysisDialog/`：分析前处理面板，检测 Gmsh、选择实体与单元尺寸、
+    生成网格、显示节点/单元数与 Tet4 质量，勾选面组定义固定约束、集中力与压力，
+    保存分析工况并显示就绪性问题；「分析 → 前处理」命令已启用。
+  - `src/modules/simulation/meshService.ts`：内核导出 STEP → Gmsh IPC → MSH 2.2 解析 →
+    质量摘要 → 网格对象写入工程；提供可单测的 `buildMeshDataFromMsh` 纯函数。
+  - `src/modules/simulation/caseService.ts` 与 `src/core/simulation/caseEditor.ts`：
+    工况创建/编辑/保存与引用完整性检查，拒绝未知类型、空面组与非法数值。
+  - `src/engines/geometry/meshDisplayGeometry.ts` 与模型图层：有限元网格以半透明表面
+    加去重线框显示，显隐/删除/主题切换与工程对象同步。
+  - `documentStore.setSimulation`：工况随工程持久化；删除网格或源对象时清除工况引用。
+  - `scripts/verify-gmsh-real.py` 与 `npm run test:gmsh`：真实 Gmsh 网格验收入口。
+- 阶段 9（前处理，补齐构建阻塞与数据链路）：
+  - `src/core/simulation/types.ts` / `mshParser.ts` / `meshQuality.ts` / `validator.ts`：
+    网格数据契约、MSH 2.2 ASCII 解析、Tet4 质量统计与工况就绪性校验（纯函数）。
+  - `electron/ipc/simulation.ts`：Gmsh CLI 检测、STEP 临时写入、网格化子进程、
+    超时与日志收集，统一经 preload 受控 IPC 调用。
+  - 工程 schema 升级到 1.2：`mesh` 对象与 `document.simulation` 单工况持久化与迁移。
+- 阶段 10（有限元静力学求解）：
+  - `src/core/simulation/solverTypes.ts` / `inpWriter.ts` / `frdParser.ts` /
+    `cantileverTheory.ts`：单位契约、`.inp` 输入生成、FRD 结果解析与悬臂梁解析解基准。
+  - `electron/ipc/solver.ts`：CalculiX 检测、临时工作目录、进程启动、取消、超时、
+    退出码检查、日志与结果文件返回；`keepFiles` 用于复现调试。
+  - `src/modules/simulation/simulationService.ts`：界面唯一求解入口
+    （校验 → 输入 → IPC → 解析），不修改工程数据、不伪造结果。
+  - preload / IPC 通道 / 类型声明新增 `checkCalculix`、`solve`、`cancelSolve`。
+  - 文档：新增 ADR-0011（Gmsh）与 ADR-0012（CalculiX），更新架构、需求、数据格式、
+    API、测试计划。
+  - `npm run test:solver` 与 `EM3D_CCX_PATH` 环境变量：真实求解器验收入口。
+
+### 修复
+
+- 阶段 9 遗留的 10 个 TypeScript 错误（子进程类型与路径 narrowing）与 5 个 Lint 错误，
+  恢复 `typecheck` / `lint` / `build` 基线。
+- **真实求解器发现的两个关键缺陷**：`.inp` 的 `*NSET` 必须使用 1 基节点编号
+  （0 基会让 CalculiX 求解阶段静默挂起）；CalculiX 的 DISP 块声明 `ALL` 派生分量但
+  数据行只含前 3 列，解析器按分量名定位并兼容缺失尾列。两者均有回归测试。
+- 两个辅助脚本的未使用变量清理（`scripts/debug-kernel-probe.cjs`、`scripts/verify-cad.cjs`）。
+
+### 测试
+
+- 新增 5 个单元/集成测试文件：`.inp` 结构、压力面积换算与节点编号回归、FRD 解析、
+  悬臂梁解析解、真实 CalculiX 集成验证。
+- 阶段 9 界面补齐后新增 / 更新 8 个测试文件：工况编辑、MSH → MeshData、
+  网格显示几何、分析面板组件、工况持久化、网格图层、命令状态与真实 Gmsh 网格解析；
+  `npm run test:gmsh` + `EM3D_GMSH_MSH` 为真实网格验收入口。
+- 全量：`npm test` 485 个用例通过（无 ccx 时 1 个集成用例明确跳过）；
+  `typecheck`、`lint`、`build` 全部通过。
+- 真实 Gmsh 5.0 网格验收：192 节点 / 536 四面体 / 6 个面组，解析、质量摘要、
+  生成器追溯全部通过；CLI 子进程链路仍需在装有 `gmsh.exe` 的机器上实机确认。
+- 真实求解器验收（CalculiX 2.22，2026-12-20）：悬臂梁 100×10×10 mm、1000 N，
+  解析挠度 1.9048 mm；粗网格 0.7182 mm（误差 62.3%）、细网格 1.5786 mm（误差 17.1%），
+  误差随网格加密下降；应力与梁理论同量级。
+
+### 已知限制
+
+- 阶段 9 的网格生成与阶段 10 的求解**尚未接入菜单/面板**，界面命令仍显示「未实现」；
+  这是明确的未完成项，不能用假按钮伪装。
+- Gmsh CLI 实机验收未完成（本机未安装 gmsh.exe）；MSH 解析与质量统计已有单元测试。
+- 线性 Tet4 常应变单元弯曲偏硬，结果仅用于教学与趋势验证，不得作为工程安全依据。
+- 压力面法向按网格质心推断，适用于凸体/梁类模型；复杂凹形几何需后续显式面法向定义。
+- 求解输入、日志与结果默认不写入 `.em3d`，仅随进程返回；`keepFiles` 用于复现。
+
 ## [0.8.0] — 阶段 8：参数化 CAD 几何内核
 
 ### 新增

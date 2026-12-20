@@ -57,6 +57,35 @@ const em3dApi = {
     exportStep: (content: string, defaultName: string) =>
       ipcRenderer.invoke(IPC_CHANNELS.cadExportStep, content, defaultName),
   },
+  simulation: {
+    /** 检测 gmsh 是否可用（可传入显式路径）。 */
+    checkGmsh: (explicitPath?: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.simCheckGmsh, explicitPath),
+    /** 生成网格：写入临时 STEP 并调用 gmsh CLI。 */
+    generateMesh: (request: {
+      stepText: string;
+      elementSize: number;
+      timeoutMs?: number;
+      gmshPath?: string;
+    }) => ipcRenderer.invoke(IPC_CHANNELS.simGenerateMesh, request),
+    /** 检测 CalculiX 是否可用（可传入显式路径）。 */
+    checkCalculix: (explicitPath?: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.simCheckCalculix, explicitPath),
+    /** 真实运行 CalculiX：只接受已生成的 .inp 文本。 */
+    solve: (request: {
+      jobId: string;
+      jobName: string;
+      inpText: string;
+      timeoutMs?: number;
+      ccxPath?: string;
+      keepFiles?: boolean;
+    }) => ipcRenderer.invoke(IPC_CHANNELS.simRunSolver, request),
+    /** 取消正在运行的求解任务。 */
+    cancelSolve: (jobId: string) => ipcRenderer.invoke(IPC_CHANNELS.simCancelSolver, jobId),
+    /** 导出分析结果（CSV / 报告）：弹出保存对话框并原子写入。 */
+    exportResult: (content: string, defaultName: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.simExportResult, content, defaultName),
+  },
 } as const;
 
 contextBridge.exposeInMainWorld('em3d', em3dApi);

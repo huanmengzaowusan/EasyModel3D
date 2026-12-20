@@ -8,14 +8,16 @@
 import type { MaterialSnapshot } from '../materials/types';
 import type { FeatureDefinition, SolidSource } from '../cad/types';
 import type { SketchData } from '../sketch/types';
+import type { MeshData, SimulationCase } from '../simulation/types';
 
 /**
  * 工程文档结构版本。
  *
  * 阶段 8 升级为 1.1：新增草图（sketch）、特征（feature）与实体（solid）三类对象。
+ * 阶段 9 升级为 1.2：网格对象获得网格数据（mesh），工程文档增加可选分析工况（simulation）。
  * 历史版本的工程文件由 core/project/migrations.ts 逐级迁移到当前版本。
  */
-export const SCHEMA_VERSION = '1.1';
+export const SCHEMA_VERSION = '1.2';
 
 export type Vec3 = [number, number, number];
 
@@ -82,6 +84,12 @@ export interface ProjectDocument {
    * 未指定材料的工程不写入该字段。
    */
   materials?: MaterialSnapshot[];
+  /**
+   * 阶段 9：分析工况（单工况）。
+   *
+   * 包含网格对象引用、边界条件与载荷；未开展分析时不写入该字段。
+   */
+  simulation?: SimulationCase;
 }
 
 export interface ModelObjectBase {
@@ -123,9 +131,11 @@ export interface SolidModelObject extends ModelObjectBase {
   parameters: ObjectParameterRecord;
 }
 
-/** 网格对象（规划中，阶段 9 网格生成后使用）。 */
+/** 阶段 9：网格对象，保存由 gmsh 生成的有限元网格与分析来源。 */
 export interface MeshModelObject extends ModelObjectBase {
   kind: 'mesh';
+  mesh: MeshData;
+  /** 网格对象的可编辑参数（目标单元尺寸等，保留统一的参数读写通道）。 */
   parameters: ObjectParameterRecord;
 }
 
@@ -154,6 +164,11 @@ export function isFeatureObject(object: ModelObject): object is FeatureModelObje
 /** 判断对象是否为实体。 */
 export function isSolidObject(object: ModelObject): object is SolidModelObject {
   return object.kind === 'solid';
+}
+
+/** 判断对象是否为网格。 */
+export function isMeshObject(object: ModelObject): object is MeshModelObject {
+  return object.kind === 'mesh';
 }
 
 /** 单位变换矩阵。 */

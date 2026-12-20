@@ -12,17 +12,25 @@
  * - 特征 / 实体：由几何内核生成的 B-rep 网格，经显示几何提供器注入；
  * - 草图：二维线框（直线、矩形边界、圆周）。
  *
+ * 阶段 9 起额外支持有限元网格对象：半透明表面 + 去重线框，
+ * 与源实体区分显示，但不改变任何工程几何数据。
+ *
  * 渲染层不直接依赖业务服务：B-rep 网格由应用层通过提供器回调传入。
  */
 
 import * as THREE from 'three';
 import type {
+  MeshModelObject,
   ModelObject,
   PrimitiveModelObject,
   SketchModelObject,
   Transform3D,
 } from '../../core/types/document';
-import { isPrimitiveObject, isSketchObject } from '../../core/types/document';
+import { isMeshObject, isPrimitiveObject, isSketchObject } from '../../core/types/document';
+import {
+  createMeshSurfaceGeometry,
+  createMeshWireframeGeometry,
+} from '../geometry/meshDisplayGeometry';
 import { createPrimitiveGeometry } from '../geometry/primitiveGeometry';
 import { createSketchLineGeometry } from '../geometry/sketchGeometry';
 import type { ViewportPalette } from './theme';
@@ -51,6 +59,49 @@ export function createModelMaterial(palette: ViewportPalette): THREE.MeshStandar
 /** 创建草图线框材质。 */
 export function createSketchLineMaterial(palette: ViewportPalette): THREE.LineBasicMaterial {
   return new THREE.LineBasicMaterial({ color: palette.model });
+}
+
+/** 创建有限元网格的半透明表面材质。 */
+function createMeshSurfaceMaterial(palette: ViewportPalette): THREE.MeshStandardMaterial {
+  return new THREE.MeshStandardMaterial({
+    color: palette.model,
+    roughness: 0.8,
+    metalness: 0,
+    transparent: true,
+    opacity: 0.28,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+}
+
+/** 创建有限元网格线框材质。 */
+function createMeshWireframeMaterial(palette: ViewportPalette): THREE.LineBasicMaterial {
+  return new THREE.LineBasicMaterial({
+    color: palette.gridCenter,
+    transparent: true,
+    opacity: 0.8,
+  });
+}
+
+/** 创建结果云图的顶点色材质。 */
+function createResultOverlayMaterial(): THREE.MeshStandardMaterial {
+  return new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.45,
+    metalness: 0.05,
+    side: THREE.DoubleSide,
+  });
+}
+
+/** 网格对象签名：网格数据变化时重建显示几何。 */
+function meshSignature(object: MeshModelObject): string {
+  const { mesh } = object;
+  return [
+    mesh.sourceSignature,
+    mesh.settings.elementSize,
+    mesh.tetCount,
+    mesh.surfaceTriangleCount,
+  ].join(':');
 }
 
 /** 为一个基础几何体对象创建显示网格。 */
@@ -82,6 +133,17 @@ export class ModelLayer {
   private readonly meshes = new Map<string, THREE.Mesh>();
 
   private readonly sketchLines = new Map<string, THREE.LineSegments>();
+
+  /** 有限元网格线框，与 meshes 中的半透明表面一一对应。 */
+  private readonly meshWireframes = new Map<string, THREE.LineSegments>();
+
+  /**
+   * 结果云图覆盖层（阶段 11）：以对象 ID 为键。
+   *
+   * 覆盖层存在时替代网格的半透明表面显示（顶点色云图），
+   * 线框仍然显示原始未变形网格，便于对照变形效果。
+   */
+  private readonly resultOverlays = new Map<string, THREE.Mesh>();
 
   private palette: ViewportPalette;
 
@@ -193,6 +255,44 @@ export class ModelLayer {
   }
 
   /**
+   * 设置某对象的结果云图覆盖层。
+   *
+   * 传入 geometry 时创建（或替换）覆盖层；传入 null 时清除。
+   * 几何体的生命周期由本层管理：被替换或清除时释放 GPU 资源。
+   */
+  setResultOverlay(objectId: string, geometry: THREE.BufferGeometry | null): void {
+    const existing = this.resultOverlays.get(objectId);
+    if (existing) {
+      this.root.remove(existing);
+      existing.geometry.dispose();
+      (existing.material as THREE.Material).dispose();
+      this.resultOverlays.delete(objectId);
+    }
+    if (!geometry) {
+      return;
+    }
+    const overlay = new THREE.Mesh(geometry, createResultOverlayMaterial());
+    overlay.name = `${objectId}-result`;
+    overlay.userData.objectId = objectId;
+    overlay.renderOrder = 3;
+    this.resultOverlays.set(objectId, overlay);
+    this.root.add(overlay);
+    // 覆盖层立即与对应网格对象对齐（若该对象仍在场景中）。
+    const source = this.meshes.get(objectId);
+    if (source) {
+      overlay.visible = source.visible;
+      overlay.position.copy(source.position);
+      overlay.rotation.copy(source.rotation);
+      overlay.scale.copy(source.scale);
+    }
+  }
+
+  /** 查询某对象是否显示结果云图。 */
+  hasResultOverlay(objectId: string): boolean {
+    return this.resultOverlays.has(objectId);
+  }
+
+  /**
    * 以文档对象列表为准同步场景内容。
    *
    * 新增对象创建网格；参数变化时重建几何体；文档中已删除的对象从场景移除。
@@ -209,8 +309,9 @@ export class ModelLayer {
         continue;
       }
 
-      if (object.kind === 'mesh') {
-        // 阶段 9 的有限元网格对象尚未接入显示。
+      if (isMeshObject(object)) {
+        alive.add(object.id);
+        this.reconcileMesh(object);
         continue;
       }
 
@@ -269,6 +370,22 @@ export class ModelLayer {
       }
       this.removeMesh(mesh);
       this.meshes.delete(id);
+      const wireframe = this.meshWireframes.get(id);
+      if (wireframe) {
+        this.removeLines(wireframe);
+        this.meshWireframes.delete(id);
+      }
+    }
+
+    // 对象被删除时其结果云图覆盖层也随之清除。
+    for (const [id, overlay] of [...this.resultOverlays]) {
+      if (alive.has(id)) {
+        continue;
+      }
+      this.root.remove(overlay);
+      overlay.geometry.dispose();
+      (overlay.material as THREE.Material).dispose();
+      this.resultOverlays.delete(id);
     }
 
     for (const [id, lines] of [...this.sketchLines]) {
@@ -277,6 +394,62 @@ export class ModelLayer {
       }
       this.removeLines(lines);
       this.sketchLines.delete(id);
+    }
+  }
+
+  /** 同步有限元网格：半透明表面参与拾取，线框只负责显示。 */
+  private reconcileMesh(object: MeshModelObject): void {
+    const signature = meshSignature(object);
+    let surface = this.meshes.get(object.id);
+    let wireframe = this.meshWireframes.get(object.id);
+
+    if (surface && surface.userData.geometrySignature !== signature) {
+      this.removeMesh(surface);
+      this.meshes.delete(object.id);
+      surface = undefined;
+    }
+    if (wireframe && surface === undefined) {
+      this.removeLines(wireframe);
+      this.meshWireframes.delete(object.id);
+      wireframe = undefined;
+    }
+
+    if (!surface) {
+      surface = new THREE.Mesh(
+        createMeshSurfaceGeometry(object.mesh),
+        createMeshSurfaceMaterial(this.palette),
+      );
+      surface.name = object.id;
+      surface.userData.objectId = object.id;
+      surface.userData.geometrySignature = signature;
+      surface.renderOrder = 1;
+      this.meshes.set(object.id, surface);
+      this.root.add(surface);
+
+      wireframe = new THREE.LineSegments(
+        createMeshWireframeGeometry(object.mesh),
+        createMeshWireframeMaterial(this.palette),
+      );
+      wireframe.name = `${object.id}-wireframe`;
+      wireframe.userData.objectId = object.id;
+      wireframe.renderOrder = 2;
+      this.meshWireframes.set(object.id, wireframe);
+      this.root.add(wireframe);
+    }
+
+    surface.visible = object.visible && !this.resultOverlays.has(object.id);
+    applyTransform(surface, object.transform);
+    this.applyHighlight(surface);
+    if (wireframe) {
+      wireframe.visible = object.visible;
+      applyTransform(wireframe, object.transform);
+    }
+
+    // 结果云图覆盖层与网格对象保持同位姿；网格隐藏时云图一并隐藏。
+    const overlay = this.resultOverlays.get(object.id);
+    if (overlay) {
+      overlay.visible = object.visible;
+      applyTransform(overlay, object.transform);
     }
   }
 
@@ -333,6 +506,9 @@ export class ModelLayer {
     for (const lines of this.sketchLines.values()) {
       this.applyHighlightToLines(lines);
     }
+    for (const wireframe of this.meshWireframes.values()) {
+      (wireframe.material as THREE.LineBasicMaterial).color.setHex(this.palette.gridCenter);
+    }
   }
 
   private removeMesh(mesh: THREE.Mesh): void {
@@ -367,6 +543,16 @@ export class ModelLayer {
       this.removeLines(lines);
     }
     this.sketchLines.clear();
+    for (const overlay of this.resultOverlays.values()) {
+      this.root.remove(overlay);
+      overlay.geometry.dispose();
+      (overlay.material as THREE.Material).dispose();
+    }
+    this.resultOverlays.clear();
+    for (const wireframe of this.meshWireframes.values()) {
+      this.removeLines(wireframe);
+    }
+    this.meshWireframes.clear();
     this.selectedId = null;
     this.hoveredId = null;
   }

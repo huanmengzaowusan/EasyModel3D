@@ -35,9 +35,21 @@ describe('工程文件版本迁移', () => {
   it('旧版本扁平文件被迁移到当前版本', () => {
     const result = migrateProjectFile(JSON.parse(createLegacyFlatFileText()));
     expect(result.ok).toBe(true);
-    expect(result.applied).toEqual(['0.9 → 1.0', '1.0 → 1.1']);
+    expect(result.applied).toEqual(['0.9 → 1.0', '1.0 → 1.1', '1.1 → 1.2']);
     expect(result.file?.manifest.schemaVersion).toBe(PROJECT_FILE_SCHEMA_VERSION);
     expect(result.file?.document.name).toBe('DemoPart');
+  });
+
+  it('1.1 版本文件迁移到 1.2，仅推进版本号', () => {
+    const value = JSON.parse(createSampleFileText()) as Record<string, unknown>;
+    // 构造一份 v1.1 文件：把 manifest 与 document 的版本号降回 1.1。
+    (value['manifest'] as Record<string, unknown>)['schemaVersion'] = '1.1';
+    (value['document'] as Record<string, unknown>)['schemaVersion'] = '1.1';
+    const result = migrateProjectFile(value);
+    expect(result.ok).toBe(true);
+    expect(result.applied).toEqual(['1.1 → 1.2']);
+    expect(result.file?.manifest.schemaVersion).toBe(PROJECT_FILE_SCHEMA_VERSION);
+    expect(result.file?.document.schemaVersion).toBe(PROJECT_FILE_SCHEMA_VERSION);
   });
 
   it('未来版本给出明确提示而不是静默失败', () => {

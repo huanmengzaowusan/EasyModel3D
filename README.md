@@ -3,11 +3,15 @@
 面向初学者、学生与工程学习者的轻量级三维 CAD/CAE 建模软件。
 项目按阶段推进：先完成可验证的三维建模 MVP，再逐步引入参数化 CAD 与 CAE。
 
-> 当前版本：**v0.8.0 — 阶段 8：参数化 CAD 几何内核**。
-> 本阶段引入真实几何内核 OpenCascade.js（懒加载 wasm）：二维草图（直线/圆/矩形 +
-> 12 种约束的数值求解）、拉伸与旋转特征、布尔并/差/交、精确 B-rep 体积与表面积，
-> 以及 STEP 导入导出。工程文件 schema 升级到 1.1，旧工程自动迁移。
-> 基础几何体的工程属性仍是参数化解析计算，特征/实体给出精确 B-rep 结果并区分标注。
+> 当前版本：**v0.11.0 — 阶段 11：后处理和报告（结果云图、图例、变形显示与导出）**。
+> 阶段 8 已引入真实几何内核 OpenCascade.js（草图约束、拉伸/旋转、布尔与 STEP）。
+> 阶段 9 的「分析 → 前处理」面板已接入：Gmsh 检测、网格生成、节点/单元数与质量查看、
+> 面组约束/载荷定义和分析工况保存，网格在视口中以半透明表面加线框显示；
+> 阶段 10 打通 CalculiX `.inp` 生成与真实 `.frd` 结果解析；
+> 阶段 11 启用「分析 → 求解 / 结果查看」：真实求解后在视口显示位移 / von Mises 云图
+> （jet 色带图例、变形比例可调），支持位移/应力 CSV 与 Markdown 分析报告导出。
+> 求解结果为会话级数据，不写入工程文件。
+> 工程文件 schema 升级到 1.2，旧工程自动迁移。
 
 ## 技术栈
 
@@ -23,7 +27,8 @@
 | 测试     | Vitest 5 + Testing Library | 单元测试与组件测试                             |
 | 质量     | ESLint 10 + Prettier 3     | 代码检查与格式化                               |
 
-尚未引入（对应后续阶段）：Gmsh（阶段 9）、CalculiX（阶段 10）。
+外部求解器：Gmsh / CalculiX 以独立子进程调用（聚合使用，不捆绑 GPL 二进制），
+需用户自行安装；前处理界面可生成网格，「分析 → 求解」真实调用 CalculiX。
 
 ## 环境要求
 
@@ -45,24 +50,26 @@ npm start            # 生产构建后启动桌面应用
 
 ## 常用命令
 
-| 命令                        | 作用                                                |
-| --------------------------- | --------------------------------------------------- |
-| `npm run dev`               | 开发模式启动（渲染进程热更新 + Electron）           |
-| `npm run build`             | 生产构建（渲染进程 + 主进程）                       |
-| `npm start`                 | 构建并启动桌面应用                                  |
-| `npm run typecheck`         | 三套 tsconfig 的类型检查                            |
-| `npm run lint`              | ESLint 检查                                         |
-| `npm run format`            | Prettier 格式化                                     |
-| `npm test`                  | 运行 Vitest 测试                                    |
-| `npm run test:coverage`     | 测试覆盖率报告                                      |
-| `npm run verify`            | lint + typecheck + test + build 一体化校验          |
-| `npm run capture`           | 构建并截取界面截图到 `screenshots/`                 |
-| `npm run capture:viewport`  | 构建并执行视口实机验证（交互 + 截图 + 报告）        |
-| `npm run capture:modeling`  | 构建并执行建模实机验证（创建 + 截图 + 报告）        |
-| `npm run capture:selection` | 构建并执行选择实机验证（拾取 + 编辑 + 截图 + 报告） |
-| `npm run capture:project`   | 构建并执行工程持久化实机验证（保存 + 重开 + 报告）  |
-| `npm run capture:history`   | 构建并执行撤销重做实机验证（撤销 + 重做 + 报告）    |
-| `npm run capture:materials` | 构建并执行工程属性实机验证（材料 + 质量 + 报告）    |
+| 命令                        | 作用                                                 |
+| --------------------------- | ---------------------------------------------------- |
+| `npm run dev`               | 开发模式启动（渲染进程热更新 + Electron）            |
+| `npm run build`             | 生产构建（渲染进程 + 主进程）                        |
+| `npm start`                 | 构建并启动桌面应用                                   |
+| `npm run typecheck`         | 三套 tsconfig 的类型检查                             |
+| `npm run lint`              | ESLint 检查                                          |
+| `npm run format`            | Prettier 格式化                                      |
+| `npm test`                  | 运行 Vitest 测试                                     |
+| `npm run test:gmsh`         | 真实 Gmsh 网格解析验证（需设置 `EM3D_GMSH_MSH`）     |
+| `npm run test:solver`       | 真实 CalculiX 悬臂梁验证（需设置 `EM3D_CCX_PATH`）   |
+| `npm run test:coverage`     | 测试覆盖率报告                                       |
+| `npm run verify`            | lint + typecheck + test + build 一体化校验           |
+| `npm run capture`           | 构建并截取界面截图到 `screenshots/`                  |
+| `npm run capture:viewport`  | 构建并执行视口实机验证（交互 + 截图 + 报告）         |
+| `npm run capture:modeling`  | 构建并执行建模实机验证（创建 + 截图 + 报告）         |
+| `npm run capture:selection` | 构建并执行选择实机验证（拾取 + 编辑 + 截图 + 报告）  |
+| `npm run capture:project`   | 构建并执行工程持久化实机验证（保存 + 重开 + 报告）   |
+| `npm run capture:history`   | 构建并执行撤销重做实机验证（撤销 + 重做 + 报告）     |
+| `npm run capture:materials` | 构建并执行工程属性实机验证（材料 + 质量 + 报告）     |
 | `npm run capture:cad`       | 构建并执行 CAD 实机验证（草图 + 拉伸 + STEP + 报告） |
 
 ## 目录结构
@@ -76,7 +83,7 @@ EasyModel3D/
 ├── src/
 │   ├── main/                  # 渲染进程入口（App、main.tsx）
 │   ├── components/            # 界面组件（MenuBar/Toolbar/ModelTree/Viewport/...）
-│   ├── core/                  # 领域类型、建模领域逻辑、单位换算、材料、几何属性、草图与求解器、CAD 特征、历史命令系统、工程文件格式与命令注册表
+│   ├── core/                  # 领域类型、建模/材料/几何属性/草图/CAD/历史/工程格式，以及 simulation（MSH/FRD、.inp、工况校验）
 │   ├── engines/renderer/      # Three.js 渲染引擎（场景、相机、控制、拾取、模型图层、资源释放）
 │   ├── engines/geometry/      # 显示用几何体构建与网格实测（Three.js 适配层）
 │   ├── engines/kernel/        # 几何内核适配层（GeometryKernelAdapter 与 OpenCascade.js 实现）
@@ -88,6 +95,7 @@ EasyModel3D/
 │   ├── modules/materials/     # 材料应用服务
 │   ├── modules/properties/    # 工程属性汇总应用服务
 │   ├── modules/cad/           # CAD 应用服务（草图 / 特征 / 布尔 / STEP 入口、形状求值、内核状态）
+│   ├── modules/simulation/    # 前处理与静力学求解应用服务（网格生成、工况、唯一求解入口）
 │   ├── stores/                # Zustand 状态（界面状态、文档状态、工程状态）
 │   ├── styles/                # 设计 token 与全局样式
 │   └── types/                 # 渲染进程类型声明
@@ -172,15 +180,48 @@ EasyModel3D/
   - 显示数据来源与适用范围，参数修改后工程属性自动更新；
   - 工程汇总：总体积、总表面积与总质量，未指定材料的对象单独计数；
   - 保存工程时写入材料快照，重新打开后材料、质量与来源完全一致。
+- **参数化 CAD 几何内核（阶段 8）**：
+  - 真实几何内核：OpenCascade.js（OpenCascade 7.4.0 / LGPL-2.1-only）懒加载，
+    状态栏实时显示「未加载 / 加载中 / 就绪 / 加载失败」；
+    所有内核调用经 `GeometryKernelAdapter`，界面与应用服务不直接接触内核 API；
+  - 二维草图：直线 / 圆 / 矩形三种实体与 12 种约束
+    （重合、水平、垂直、平行、垂直、相等、距离、半径、直径、角度、固定、点在线上），
+    自研 Levenberg–Marquardt 数值求解器，未收敛时给出明确提示；
+    草图编辑器内完成绘制、约束、求解与保存，全部可撤销；
+  - 拉伸与旋转特征：基于草图轮廓（自动识别外轮廓与内孔）生成精确 B-rep 实体，
+    支持平面选择（XY / XZ / YZ）、拉伸距离与旋转角度编辑、旋转轴选择；
+  - 布尔运算：并集 / 差集 / 交集，运算成功才写入文档；
+  - 精确工程属性：特征/实体经内核 `BRepGProp` 测量体积与表面积，
+    与基础几何体的解析计算结果明确区分标注；
+  - 依赖自动求值：任何参数或依赖变化都会使派生形状签名失效，
+    下一次同步自动重新求值（拉取式失效，无多余重算）；
+  - STEP 导入 / 导出：多实体 STEP 按 `solidIndex` 拆分为多个对象，
+    STEP 文本随工程保存，重新打开后无需源文件即可重新解析显示；
+  - 模型树按「实体 / 草图 / 特征 / 网格」分组并显示依赖关系
+    （特征 → 基于哪张草图，草图 → 依赖它的特征数量），双击草图直接编辑；
+  - 内核加载失败或未就绪时给出明确错误提示，基础网格建模不受影响。
+- **CAE 前处理界面与静力学求解核心链路（阶段 9 ~ 10）**：
+  - 「分析 → 前处理」面板：检测 Gmsh、选择实体与单元尺寸、生成网格、查看节点/单元数与
+    Tet4 质量（体积范围、翻转单元、长宽比），勾选面组定义固定约束与力/压力载荷并保存工况；
+    非法输入与不支持的类型明确报错，不静默忽略；
+  - 网格对象随工程保存，在视口中显示为半透明表面加去重线框，可由模型树切换显隐；
+  - Gmsh CLI 经受控 IPC 检测与调用，MSH 2.2 解析、Tet4 质量统计与工况就绪性校验均为纯函数；
+    真实 Gmsh 5.0 内核生成的 MSH 2.2 已通过解析与质量验收；
+  - 工程 schema 1.2 保存网格对象与单分析工况，源对象签名变化即判定网格过期；
+  - `SimulationCase + MeshData + 材料` 生成 CalculiX `.inp`：约束/集中力/压力统一转为节点自由度，
+    未知面组、冲突节点、翻转单元与非法材料都会阻断求解；
+  - 主进程真实启动 ccx，支持超时、取消、退出码检查、日志与结果完整性校验，默认清理临时目录；
+  - 解析真实 `.frd` 得到位移极值与 von Mises 应力；悬臂梁粗/细网格误差 62.3% → 17.1%，
+    未安装 ccx 时集成测试明确跳过，不用模拟结果冒充求解。
 - 全局快捷键：F1 打开快捷键说明，Ctrl+0 重置布局，Home 重置视角，
   Delete 删除选中对象，Esc 清除选择；
   Ctrl+Z / Ctrl+Y 真实执行撤销与重做，尚未实现的命令按下后在状态栏提示计划阶段，不静默失败。
 
 未实现（已在界面中明确标注）：
 
-- 草图 / 拉伸 / 切除与精确 B-rep 几何（阶段 8）
-- STL / OBJ / STEP 几何交换（阶段 8）
-- 网格、载荷与静力学求解（阶段 9、阶段 10）
+- STL / OBJ 几何交换（STEP 已实现，STL / OBJ 保留到几何交换阶段统一实现）
+- 求解结果的工程文件持久化与多工况管理（阶段 12；当前结果为会话级数据）
+- 等值线、切片、探针取值等高级后处理
 
 ## 文档
 
@@ -193,7 +234,9 @@ EasyModel3D/
 - [决策记录](docs/decisions/)（含 ADR-0005 基础几何体建模与视口同步机制、
   ADR-0006 选择拾取与变换编辑机制、ADR-0007 工程文件持久化与原子写入、
   ADR-0008 可撤销命令系统与撤销 / 重做历史栈、
-  ADR-0009 材料库与工程属性计算）
+  ADR-0009 材料库与工程属性计算、
+  ADR-0010 OpenCascade 几何内核集成、
+  ADR-0011 Gmsh 网格生成集成、ADR-0012 CalculiX 求解器集成）
 - [变更日志](CHANGELOG.md)
 
 ## 免责声明

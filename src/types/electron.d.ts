@@ -77,6 +77,78 @@ declare global {
     error?: string;
   }
 
+  /** Gmsh 检测结果（阶段 9）。 */
+  interface Em3dGmshCheckResult {
+    ok: boolean;
+    available: boolean;
+    resolvedPath?: string;
+    version?: string;
+    /** 未安装时的安装指引。 */
+    guidance?: string;
+    error?: string;
+  }
+
+  /** 网格生成请求（阶段 9）。 */
+  interface Em3dMeshGenerationRequest {
+    /** STEP 文本（由渲染进程几何内核导出）。 */
+    stepText: string;
+    /** 目标单元尺寸（mm）。 */
+    elementSize: number;
+    timeoutMs?: number;
+    gmshPath?: string;
+  }
+
+  /** 网格生成结果（阶段 9）。 */
+  interface Em3dMeshGenerationResult {
+    ok: boolean;
+    /** MSH 2.2 ASCII 文本。 */
+    mshText?: string;
+    /** gmsh 版本，用于网格对象 generator 字段。 */
+    gmshVersion?: string;
+    /** 命令日志，失败时用于排查。 */
+    log?: string;
+    error?: string;
+  }
+
+  /** CalculiX 检测结果（阶段 10）。 */
+  interface Em3dCalculixCheckResult {
+    ok: boolean;
+    available: boolean;
+    resolvedPath?: string;
+    version?: string;
+    guidance?: string;
+    error?: string;
+  }
+
+  /** 求解请求（阶段 10）。 */
+  interface Em3dSolveRequest {
+    jobId: string;
+    jobName: string;
+    inpText: string;
+    timeoutMs?: number;
+    ccxPath?: string;
+    keepFiles?: boolean;
+  }
+
+  /** 求解结果：返回 solver 原始输出文本，由核心层解析。 */
+  interface Em3dSolveResult {
+    ok: boolean;
+    solverVersion?: string;
+    log?: string;
+    datText?: string;
+    frdText?: string;
+    workDir?: string;
+    error?: string;
+  }
+
+  /** 分析结果导出（CSV / 报告）结果（阶段 11）。 */
+  interface Em3dResultExportResult {
+    ok: boolean;
+    canceled: boolean;
+    filePath?: string;
+    error?: string;
+  }
+
   interface Em3dBridge {
     app: {
       getInfo(): Promise<Em3dRuntimeInfo>;
@@ -113,6 +185,20 @@ declare global {
       importStep(): Promise<Em3dStepImportResult>;
       /** 保存 STEP 文件。 */
       exportStep(content: string, defaultName: string): Promise<Em3dStepExportResult>;
+    };
+    simulation: {
+      /** 检测 gmsh 是否可用（可传入显式路径）。 */
+      checkGmsh(explicitPath?: string): Promise<Em3dGmshCheckResult>;
+      /** 生成网格：写入临时 STEP 并调用 gmsh CLI。 */
+      generateMesh(request: Em3dMeshGenerationRequest): Promise<Em3dMeshGenerationResult>;
+      /** 检测 CalculiX 是否可用（可传入显式路径）。 */
+      checkCalculix(explicitPath?: string): Promise<Em3dCalculixCheckResult>;
+      /** 真实运行 CalculiX。 */
+      solve(request: Em3dSolveRequest): Promise<Em3dSolveResult>;
+      /** 取消正在运行的求解任务。 */
+      cancelSolve(jobId: string): Promise<boolean>;
+      /** 导出分析结果（CSV / 报告）。 */
+      exportResult(content: string, defaultName: string): Promise<Em3dResultExportResult>;
     };
   }
 

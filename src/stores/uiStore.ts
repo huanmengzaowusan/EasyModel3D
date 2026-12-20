@@ -9,7 +9,14 @@ export type ActiveTool = 'select' | 'sketch' | 'extrude' | 'cut';
 
 export type StatusTone = 'idle' | 'warning' | 'success';
 
-export type DialogKind = 'about' | 'shortcuts' | 'recovery' | 'materials' | 'feature';
+export type DialogKind =
+  | 'about'
+  | 'shortcuts'
+  | 'recovery'
+  | 'materials'
+  | 'feature'
+  | 'analysis'
+  | 'results';
 
 /** 特征参数对话框的创建请求：由哪张草图生成哪种特征。 */
 export interface FeatureDialogRequest {

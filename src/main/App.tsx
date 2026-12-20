@@ -1,8 +1,10 @@
 import { useCallback, useEffect } from 'react';
 import { AboutDialog } from '../components/common/AboutDialog';
+import { AnalysisDialog } from '../components/AnalysisDialog/AnalysisDialog';
 import { FeatureDialog } from '../components/common/FeatureDialog';
 import { MaterialLibraryDialog } from '../components/common/MaterialLibraryDialog';
 import { RecoveryDialog } from '../components/common/RecoveryDialog';
+import { ResultsDialog } from '../components/ResultsDialog/ResultsDialog';
 import { ShortcutsDialog } from '../components/common/ShortcutsDialog';
 import { AppLayout } from '../components/Layout/AppLayout';
 import { SketchEditor } from '../components/SketchEditor/SketchEditor';
@@ -18,10 +20,16 @@ import type { PrimitiveType } from '../core/types/document';
 import { getDesktopBridge } from '../core/ipc/bridge';
 import { modelingService } from '../modules/modeling/modelingService';
 import { projectService } from '../modules/project/projectService';
+import {
+  resetResults,
+  solveAndStore,
+  syncResultOverlay,
+} from '../modules/simulation/resultService';
 import { selectionService, type EditingResult } from '../modules/selection/selectionService';
 import { viewportController } from '../modules/viewport/viewportController';
 import { useDocumentStore } from '../stores/documentStore';
 import { useProjectStore } from '../stores/projectStore';
+import { useResultStore } from '../stores/resultStore';
 import { useUiStore } from '../stores/uiStore';
 
 /** 自动保存间隔（毫秒）。 */
@@ -113,6 +121,7 @@ export function App() {
       return;
     }
     reportProjectResult(projectService.newProject());
+    resetResults();
     viewportController.resetView();
   }, [reportProjectResult, setStatusMessage]);
 
@@ -129,6 +138,7 @@ export function App() {
         : await projectService.open();
       reportProjectResult(result);
       if (result.ok) {
+        resetResults();
         viewportController.fitModel();
       }
     },
@@ -254,6 +264,21 @@ export function App() {
     }
     setStatusMessage(result.message ?? 'STEP 导出完成', 'success');
   }, [setStatusMessage]);
+
+  /** 运行静力学求解：真实调用 CalculiX，成功后自动打开结果面板。 */
+  const handleRunSolve = useCallback(async () => {
+    setStatusMessage('正在调用 CalculiX 求解…', 'idle');
+    const outcome = await solveAndStore();
+    if (!outcome.ok) {
+      setStatusMessage(outcome.errors.join('；'), 'warning');
+      if (outcome.errors.length === 0 && outcome.warnings.length > 0) {
+        setStatusMessage(outcome.warnings.join('；'), 'warning');
+      }
+      return;
+    }
+    setStatusMessage(outcome.message ?? '求解完成', 'success');
+    openDialog('results');
+  }, [openDialog, setStatusMessage]);
 
   const runCommand = useCallback(
     (commandId: CommandId) => {
@@ -403,6 +428,15 @@ export function App() {
         case 'analysis.material':
           openDialog('materials');
           break;
+        case 'analysis.mesh':
+          openDialog('analysis');
+          break;
+        case 'analysis.solve':
+          void handleRunSolve();
+          break;
+        case 'analysis.results':
+          openDialog('results');
+          break;
         case 'help.about':
           openDialog('about');
           break;
@@ -423,6 +457,7 @@ export function App() {
       handleImportStep,
       handleNewProject,
       handleOpenProject,
+      handleRunSolve,
       handleSaveProject,
       handleSaveProjectAs,
       openDialog,
@@ -474,6 +509,17 @@ export function App() {
     window.document.title = `${projectName}${dirty ? ' *' : ''} - EasyModel 3D`;
   }, [projectName, dirty]);
 
+  // 结果状态或模型列表变化时同步云图覆盖层：
+  // 结果过期（网格被删 / 重新生成）会自动清除云图。
+  const resultField = useResultStore((state) => state.field);
+  const resultScale = useResultStore((state) => state.deformationScale);
+  const resultVisible = useResultStore((state) => state.overlayVisible);
+  const resultData = useResultStore((state) => state.result);
+  const objects = useDocumentStore((state) => state.document.objects);
+  useEffect(() => {
+    syncResultOverlay();
+  }, [resultData, resultField, resultScale, resultVisible, objects]);
+
   return (
     <div className="em-app" data-theme={theme} data-testid="app-root">
       <MenuBar
@@ -488,6 +534,8 @@ export function App() {
       {activeDialog === 'shortcuts' ? <ShortcutsDialog onClose={closeDialog} /> : null}
       {activeDialog === 'recovery' ? <RecoveryDialog onClose={closeDialog} /> : null}
       {activeDialog === 'materials' ? <MaterialLibraryDialog onClose={closeDialog} /> : null}
+      {activeDialog === 'analysis' ? <AnalysisDialog onClose={closeDialog} /> : null}
+      {activeDialog === 'results' ? <ResultsDialog onClose={closeDialog} /> : null}
       {activeDialog === 'feature' && featureRequest ? (
         <FeatureDialog request={featureRequest} onClose={closeDialog} />
       ) : null}

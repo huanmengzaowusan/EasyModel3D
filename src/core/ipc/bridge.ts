@@ -50,3 +50,16 @@ export function getProjectBridge(): Em3dBridge['project'] | null {
   }
   return bridge.project;
 }
+
+/**
+ * 仿真前处理桥接（阶段 9：gmsh 检测与网格生成）。
+ *
+ * 浏览器预览模式返回 null，调用方必须给出明确提示而不是静默失败。
+ */
+export function getSimulationBridge(): Em3dBridge['simulation'] | null {
+  const bridge = getDesktopBridge();
+  if (!bridge || !bridge.simulation) {
+    return null;
+  }
+  return bridge.simulation;
+}

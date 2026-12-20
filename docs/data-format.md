@@ -1,6 +1,8 @@
 # 工程文件格式
 
-> 状态：**已实现**（阶段 5，阶段 7 增加材料快照）。当前容器版本 **v1.0**。
+> 状态：**已实现**（阶段 5 持久化、阶段 7 材料快照、阶段 8 草图 / 特征 / 实体、
+> 阶段 9 网格与分析工况）。
+> 当前容器版本 **v1.2**。
 
 ## 1. 文件容器
 
@@ -24,7 +26,7 @@
 | --------------- | ------ | ----------------------------------------- |
 | `format`        | string | 固定为 `em3d`，用于识别非本程序产生的文件 |
 | `application`   | string | 写入程序名，当前为 `EasyModel 3D`         |
-| `schemaVersion` | string | 容器版本号，当前为 `1.0`，迁移链依据      |
+| `schemaVersion` | string | 容器版本号，当前为 `1.2`，迁移链依据      |
 | `createdAt`     | string | 工程首次创建时间（ISO 8601）              |
 | `modifiedAt`    | string | 最近一次保存时间（ISO 8601）              |
 
@@ -32,13 +34,14 @@
 
 | 字段            | 类型   | 说明                               |
 | --------------- | ------ | ---------------------------------- |
-| `schemaVersion` | string | 文档版本号，当前为 `1.0`           |
+| `schemaVersion` | string | 文档版本号，当前为 `1.2`           |
 | `projectId`     | string | 工程唯一 ID，创建后不再变化        |
 | `name`          | string | 工程名称                           |
 | `lengthUnit`    | string | 长度单位：`mm` / `cm` / `m` / `in` |
 | `massUnit`      | string | 质量单位：`kg` / `g` / `t`         |
 | `objects`       | array  | 模型对象列表                       |
 | `materials`     | array  | 材料快照（阶段 7 起，可选）        |
+| `simulation`    | object | 单分析工况（阶段 9 起，可选）      |
 
 模型对象：
 
@@ -59,14 +62,160 @@
 }
 ```
 
-- `kind`：`primitive` / `solid` / `mesh` / `sketch` / `feature`。
-  阶段 5 只写入 `primitive`，其余类型为后续阶段预留。
+- `kind`：`primitive` / `sketch` / `feature` / `solid` / `mesh`。
+  `primitive` 为阶段 3 基础几何体；`sketch` / `feature` / `solid` 为阶段 8 引入
+  （载荷见 3.1）；`mesh` 为阶段 9 有限元网格对象（见 3.2）。
 - `primitiveType`：`box` / `sphere` / `cylinder` / `cone`。
 - `parameters`：按 `primitiveType` 细分，字段与取值范围见
-  `src/core/modeling/primitiveSpecs.ts`（长度单位 mm）。
+  `src/core/modeling/primitiveSpecs.ts`（长度单位 mm）；
+  `sketch` / `solid` 对象的 `parameters` 当前为空对象，保留统一参数读写通道。
 - `transform.position` 单位与 `lengthUnit` 一致，`rotation` 单位为度。
 - `materialId`：阶段 7 起指向材料库中的材料 ID（`null` 表示未指定材料）。
   分配关系保存在文档里，材料参数本身保存在 `materials` 快照中。
+
+### 3.1 草图 / 特征 / 实体对象（阶段 8 起）
+
+草图对象（`kind: 'sketch'`，二维几何 + 约束，坐标以草图平面为 XY、单位 mm）：
+
+```json
+{
+  "id": "sketch-1a2b3c4d",
+  "name": "草图 1",
+  "kind": "sketch",
+  "sketch": {
+    "plane": "xy",
+    "entities": [
+      {
+        "id": "rectangle-9f8e7d6c",
+        "kind": "rectangle",
+        "corner": { "x": 0, "y": 0 },
+        "width": 20,
+        "height": 12
+      }
+    ],
+    "constraints": [
+      {
+        "id": "constraint-5a5a5a5a",
+        "kind": "distance",
+        "entities": [],
+        "points": ["rectangle-9f8e7d6c.corner"],
+        "value": 5
+      }
+    ]
+  },
+  "parameters": {}
+}
+```
+
+- `plane`：`xy` / `xz` / `yz`。
+- 实体 `kind`：`line`（start/end 点）、`circle`（center + radius）、
+  `rectangle`（corner 角点 + width/height）。
+- 约束 `kind`：`coincident` / `horizontal` / `vertical` / `parallel` /
+  `perpendicular` / `equal` / `distance` / `radius` / `diameter` / `angle` /
+  `fix` / `pointOnEntity`；`points` 为 `实体ID.端点` 引用（如 `line-1.start`），
+  `value` 为距离（mm）/ 半径（mm）/ 角度（°）；可选 `reference`（参考尺寸，
+  不参与求解）与 `disabled`（保留但不求解）。
+
+特征对象（`kind: 'feature'`，由草图生成精确 B-rep 实体）：
+
+```json
+{
+  "id": "feature-2b2b2b2b",
+  "name": "拉伸体 1",
+  "kind": "feature",
+  "feature": { "type": "extrude", "sketchId": "sketch-1a2b3c4d" },
+  "parameters": { "distance": 20 }
+}
+```
+
+- `feature.type`：`extrude`（参数 `distance`，0.01 ~ 1000000 mm）或
+  `revolve`（参数 `angle`，0.01 ~ 360°，可选 `axis: { point, direction }`）。
+- `feature.sketchId` 指向草图对象；草图变化后特征自动重新求值。
+
+实体对象（`kind: 'solid'`，布尔运算结果或 STEP 导入）：
+
+```json
+{
+  "id": "solid-3c3c3c3c",
+  "name": "并集 1",
+  "kind": "solid",
+  "solid": {
+    "type": "boolean",
+    "operation": "union",
+    "firstObjectId": "feature-2b2b2b2b",
+    "secondObjectId": "solid-4d4d4d4d"
+  },
+  "parameters": {}
+}
+```
+
+- `solid.type: 'boolean'`：`operation` 为 `union` / `difference` / `intersection`，
+  引用两个已有对象（来源变化后自动重新求值）。
+- `solid.type: 'imported'`：`step` 为完整 STEP 文本、`fileName` 为来源文件名、
+  可选 `solidIndex` 区分多实体文件中的第 N 个实体。STEP 文本随工程保存，
+  重新打开无需源文件。
+- 已知限制：多实体 STEP 导入时每个对象复制完整 STEP 文本，工程文件体积会相应增大；
+  待后续阶段改为共享存储。
+
+### 3.2 网格与分析工况（阶段 9 ~ 10）
+
+网格对象 `kind: 'mesh'` 保存由 Gmsh 生成的线性四面体网格：
+
+```json
+{
+  "id": "mesh-1a2b3c4d",
+  "name": "网格 1",
+  "kind": "mesh",
+  "mesh": {
+    "sourceObjectId": "body-1f2e3d4c",
+    "sourceSignature": "primitive:box:...",
+    "settings": { "elementSize": 5 },
+    "nodes": [0, 0, 0, 10, 0, 0],
+    "nodeCount": 2,
+    "tets": [0, 1, 2, 3],
+    "tetCount": 1,
+    "surfaceTriangles": [0, 1, 2],
+    "surfaceTriangleCount": 1,
+    "surfaceGroups": [{ "entityTag": 1, "triangleIndices": [0] }],
+    "quality": {
+      "tetCount": 1,
+      "nodeCount": 2,
+      "minVolume": 0,
+      "maxVolume": 0,
+      "negativeVolumeCount": 0,
+      "minAspectRatio": 0,
+      "maxAspectRatio": 0,
+      "meanAspectRatio": 0,
+      "meshVolume": 0
+    },
+    "generator": "Gmsh 4.13.1"
+  },
+  "parameters": { "elementSize": 5 }
+}
+```
+
+- 坐标单位 mm；节点坐标与四面体索引均为扁平数组，保证 JSON 往返无损。
+- `sourceSignature` 与源对象当前签名不一致时网格被判定为过期，禁止求解。
+- `surfaceGroups` 按 Gmsh 几何面实体 tag 分组，是边界条件与载荷的施加目标。
+
+工程级单分析工况 `document.simulation`：
+
+```json
+{
+  "id": "case-1",
+  "name": "悬臂梁",
+  "meshObjectId": "mesh-1a2b3c4d",
+  "boundaryConditions": [{ "id": "fix-1", "kind": "fixed-support", "faceGroupEntityTags": [1] }],
+  "loads": [
+    { "id": "load-1", "kind": "force", "faceGroupEntityTags": [2], "components": [0, -1000, 0] },
+    { "id": "load-2", "kind": "pressure", "faceGroupEntityTags": [3], "value": 1 }
+  ]
+}
+```
+
+- 力单位 N，压力单位 MPa（= N/mm²）；未知 BC/载荷类型必须报错，不允许静默忽略。
+- 阶段 10 的 `.inp`、`.frd`、求解日志默认不写入工程文件；输入文本与日志通过求解结果
+  返回，`keepFiles` 调试开关可保留临时工作目录以便复现。
 
 ## 4. materials（材料快照，阶段 7 起）
 
@@ -101,16 +250,17 @@
   导热系数 W/(m·K)；单位随数值一起写入文件，不依赖外部约定。
 - **来源与适用范围必填**：快照中缺少 `source` 或 `scope` 的材料会被拒绝。
 - **解析优先级**：工程快照 > 内置材料库（`materials/materials.json`）。
-- **不单独升版本**：新增的是可选字段，既有字段含义未变，
-  因此容器版本仍为 `1.0`。
+- **引入时未单独升版本**：该可选字段在阶段 7 加入；随后阶段 9 因网格与工况
+  升级到容器版本 `1.2`，旧文件由迁移链自动升级。
 
 ## 5. 版本与迁移
 
 `schemaVersion` 必须存在，迁移链以「源版本」为键逐级向上迁移：
 
-| 源版本 | 目标版本 | 迁移规则                                                          |
-| ------ | -------- | ----------------------------------------------------------------- |
-| `0.9`  | `1.0`    | 扁平日历文档补上 `manifest` 包装层（阶段 5 之前设计稿约定的格式） |
+| 源版本 | 目标版本 | 迁移规则                                                            |
+| ------ | -------- | ------------------------------------------------------------------- |
+| `0.9`  | `1.0`    | 扁平日历文档补上 `manifest` 包装层（阶段 5 之前设计稿约定的格式）   |
+| `1.0`  | `1.1`    | 无字段改写（对象载荷为新增可选内容）；容器版本随阶段 8 统一升到 1.1 |
 
 约定：
 
@@ -123,20 +273,34 @@
 
 打开工程时逐项校验，任何一项不通过都会给出明确的中文错误：
 
-| 校验项     | 规则                                                                   |
-| ---------- | ---------------------------------------------------------------------- |
-| 根节点     | 必须是 JSON 对象                                                       |
-| manifest   | 必须存在，`schemaVersion` 与 `format` 为非空字符串                     |
-| document   | 必须存在                                                               |
-| 文档字段   | `schemaVersion` / `projectId` / `name` 为非空字符串                    |
-| 单位       | `lengthUnit` / `massUnit` 必须在已知取值范围内                         |
-| 对象 ID    | 非空字符串且全工程唯一                                                 |
-| 对象类型   | `kind` 必须在已知取值范围内                                            |
-| 几何参数   | 按类型细分，字段齐全、为有限数字且在允许范围内                         |
-| 变换       | 三个分量均为长度为 3 的有限数字数组，缩放绝对值 0.01 ~ 1000            |
-| 显隐与材料 | `visible` 为布尔值，`materialId` 为字符串或 null                       |
-| 材料快照   | `materials` 若存在必须为数组，每条都是合法材料且 ID 不重复             |
-| 材料引用   | 对象引用的材料在快照与内置材料库中都不存在时给出**警告**（不阻断打开） |
+| 校验项                                                                             | 规则                                                                   |
+| ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| 根节点                                                                             | 必须是 JSON 对象                                                       |
+| manifest                                                                           | 必须存在，`schemaVersion` 与 `format` 为非空字符串                     |
+| document                                                                           | 必须存在                                                               |
+| 文档字段                                                                           | `schemaVersion` / `projectId` / `name` 为非空字符串                    |
+| 单位                                                                               | `lengthUnit` / `massUnit` 必须在已知取值范围内                         |
+| 对象 ID                                                                            | 非空字符串且全工程唯一                                                 |
+| 对象类型                                                                           | `kind` 必须在已知取值范围内                                            |
+| 几何参数                                                                           | 按类型细分，字段齐全、为有限数字且在允许范围内                         |
+| 变换                                                                               | 三个分量均为长度为 3 的有限数字数组，缩放绝对值 0.01 ~ 1000            |
+| 显隐与材料                                                                         | `visible` 为布尔值，`materialId` 为字符串或 null                       |
+| 草图载荷                                                                           | `sketch.plane` 为 `xy` / `xz` / `yz`；实体 `kind` 为                   |
+| `line` / `circle` / `rectangle` 且字段齐全有限；`constraints` 为数组；             |
+| 约束 `kind` 已知、`points` 为合法点引用、`value` 为有限数字                        |
+| 特征载荷                                                                           | `feature.type` 为 `extrude` / `revolve`；`sketchId` 非空字符串；       |
+| `axis` 存在时 point/direction 为长度 3 的有限数字数组且方向非零向量；              |
+| 参数（distance / angle）为有限数字且在规格范围内                                   |
+| 实体载荷                                                                           | `solid.type` 为 `boolean` / `imported`；boolean 时 `operation` 已知且  |
+| 两个来源 ID 非空；imported 时 `step` / `fileName` 非空、`solidIndex` 为非负整数    |
+| 依赖引用                                                                           | 特征引用的草图不存在、布尔来源对象不存在时给出**警告**（不阻断打开，   |
+| 对象以最后求值结果显示）                                                           |
+| 材料快照                                                                           | `materials` 若存在必须为数组，每条都是合法材料且 ID 不重复             |
+| 材料引用                                                                           | 对象引用的材料在快照与内置材料库中都不存在时给出**警告**（不阻断打开） |
+| 网格载荷                                                                           | `mesh` 存在时 `sourceObjectId` / `sourceSignature` 非空，              |
+| `nodes` / `tets` / `surfaceTriangles` 为数字数组且计数一致，`quality` 字段齐全有限 |
+| 分析工况                                                                           | `simulation` 存在时 `meshObjectId` 非空、BC / 载荷数组合法，           |
+| 未知类型与空面组直接拒绝；引用缺失网格给出**警告**                                 |
 
 ## 7. 写入约定
 
@@ -163,3 +327,16 @@
 - 打开流程固定为：**JSON 解析 → 版本迁移 → 结构校验 → 写入工程文档**。
 - 文件不存在、无读权限、是目录等情况返回明确的中文错误，而不是空文档。
 - 界面层不直接读写文件，全部经由 `src/modules/project/projectService.ts`。
+
+## 求解结果（阶段 11，会话级数据）
+
+`.em3d` 工程文件不保存求解结果。`SimulationResult`（位移、节点 von Mises、极值、
+求解器版本、求解时间）仅保存在会话内存 `useResultStore` 中：关闭应用或切换工程后
+需要重新求解。这样做的边界：
+
+- 避免为结果引入新的 schema 版本与迁移规则（阶段 12 规划结果持久化时一并处理）；
+- 网格对象被删除、重新生成或其源对象签名与 `meshSourceSignature` 不一致时，
+  结果标记为过期：界面显示警告、云图自动清除、CSV / 报告导出禁用。
+
+导出的 CSV 与 Markdown 报告是普通文本文件，不属于工程文件的一部分：
+节点号与 CalculiX 一致使用 1 基编号，坐标与数值单位在表头明确标注（mm / MPa）。

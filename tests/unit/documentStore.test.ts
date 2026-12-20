@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useDocumentStore } from '../../src/stores/documentStore';
-import { createSampleDocument } from '../helpers/projectFixtures';
+import { createSampleDocument, createSampleMeshObject } from '../helpers/projectFixtures';
+import { createSimulationCase } from '../../src/core/simulation/caseEditor';
 
 describe('工程文档状态', () => {
   beforeEach(() => {
@@ -46,6 +47,39 @@ describe('工程文档状态', () => {
 
     expect(useDocumentStore.getState().currentFilePath).toBeNull();
     expect(useDocumentStore.getState().dirty).toBe(false);
+  });
+
+  it('写入分析工况会标记工程为未保存', () => {
+    useDocumentStore.getState().markSaved('D:\\demo.em3d');
+    const simulation = createSimulationCase('mesh-1');
+
+    useDocumentStore.getState().setSimulation(simulation);
+
+    expect(useDocumentStore.getState().document.simulation).toBe(simulation);
+    expect(useDocumentStore.getState().dirty).toBe(true);
+  });
+
+  it('删除工况引用的网格或源对象会清除工况，避免悬空引用', () => {
+    const mesh = createSampleMeshObject();
+    useDocumentStore.getState().addObject({
+      id: 'body-1',
+      name: '源实体',
+      kind: 'primitive',
+      primitiveType: 'box',
+      parameters: { width: 10, height: 10, depth: 10 },
+      transform: { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
+      materialId: null,
+      visible: true,
+    });
+    useDocumentStore.getState().addObject(mesh);
+    useDocumentStore.getState().setSimulation(createSimulationCase(mesh.id));
+
+    useDocumentStore.getState().removeObject('body-1');
+    expect(useDocumentStore.getState().document.simulation).toBeUndefined();
+
+    useDocumentStore.getState().setSimulation(createSimulationCase(mesh.id));
+    useDocumentStore.getState().removeObject(mesh.id);
+    expect(useDocumentStore.getState().document.simulation).toBeUndefined();
   });
 
   it('删除对象会同步清理选中状态', () => {

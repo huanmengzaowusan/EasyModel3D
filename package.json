@@ -1,6 +1,6 @@
 {
   "name": "easymodel3d",
-  "version": "0.8.0",
+  "version": "0.11.0",
   "private": true,
   "type": "module",
   "description": "EasyModel 3D - 面向初学者的轻量级三维 CAD/CAE 建模软件",
@@ -23,6 +23,8 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:gmsh": "vitest run tests/integration/gmshReal.test.ts",
+    "test:solver": "vitest run tests/integration/solverReal.test.ts",
     "test:coverage": "vitest run --coverage",
     "capture": "npm run build && electron scripts/capture-screenshot.cjs",
     "capture:viewport": "npm run build && electron scripts/verify-viewport.cjs",
@@ -31,7 +33,8 @@
     "capture:selection": "npm run build && electron scripts/verify-selection.cjs",
     "capture:project": "npm run build && electron scripts/verify-project.cjs",
     "capture:history": "npm run build && electron scripts/verify-history.cjs",
-    "capture:materials": "npm run build && electron scripts/verify-materials.cjs"
+    "capture:materials": "npm run build && electron scripts/verify-materials.cjs",
+    "capture:cad": "npm run build && electron scripts/verify-cad.cjs"
   },
   "dependencies": {
     "lucide-react": "^1.94.0",

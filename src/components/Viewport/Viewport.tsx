@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Axis3D,
   Grid3x3,
@@ -18,10 +18,18 @@ import {
 } from '../../engines/renderer';
 import type { ModelObject, Transform3D } from '../../core/types/document';
 import type { TransformMode } from '../../core/types/viewport';
+import {
+  RESULT_FIELD_LABELS,
+  RESULT_FIELD_UNITS,
+  resultFieldValues,
+  valuesRange,
+} from '../../core/simulation/resultModel';
+import { buildLegendGradient } from '../../core/postprocess/colormap';
 import { shapeService } from '../../modules/cad/shapeService';
 import { selectionService } from '../../modules/selection/selectionService';
 import { viewportController } from '../../modules/viewport/viewportController';
 import { useDocumentStore } from '../../stores/documentStore';
+import { useResultStore } from '../../stores/resultStore';
 import { useUiStore } from '../../stores/uiStore';
 import './Viewport.css';
 
@@ -49,6 +57,18 @@ function formatCoordinate(values: [number, number, number]): string {
   return values.map((value) => value.toFixed(1)).join(', ');
 }
 
+/** 格式化图例端点数值（自动选择合适精度）。 */
+function formatLegendValue(value: number): string {
+  if (!Number.isFinite(value)) {
+    return '—';
+  }
+  const absolute = Math.abs(value);
+  if (absolute !== 0 && (absolute < 0.001 || absolute >= 100000)) {
+    return value.toExponential(2);
+  }
+  return String(Number(value.toPrecision(4)));
+}
+
 /**
  * 三维视口组件。
  *
@@ -64,6 +84,28 @@ export function Viewport({ createRenderer }: ViewportProps) {
   // 文档中的模型对象是视口显示内容的唯一来源。
   const objects = useDocumentStore((state) => state.document.objects);
   const selectedObjectId = useDocumentStore((state) => state.selectedObjectId);
+
+  // 结果云图图例：跟随结果状态与云图开关。
+  const resultData = useResultStore((state) => state.result);
+  const resultField = useResultStore((state) => state.field);
+  const resultOverlayVisible = useResultStore((state) => state.overlayVisible);
+  const legend = useMemo(() => {
+    if (!resultData || !resultOverlayVisible) {
+      return null;
+    }
+    const values = resultFieldValues(resultData, resultField);
+    const range = values ? valuesRange(values) : null;
+    if (!range) {
+      return null;
+    }
+    return {
+      label: RESULT_FIELD_LABELS[resultField],
+      unit: RESULT_FIELD_UNITS[resultField],
+      min: range.min,
+      max: range.max,
+      gradient: buildLegendGradient(),
+    };
+  }, [resultData, resultField, resultOverlayVisible]);
 
   /**
    * 内核显示网格提供器：特征与实体的 B-rep 网格由形状服务给出。
@@ -356,6 +398,27 @@ export function Viewport({ createRenderer }: ViewportProps) {
       <div className="em-viewport__overlay em-viewport__overlay--bottom-left">
         <span className="em-viewport__hud">左键点击选择 · 拖动旋转 · 中键/右键平移 · 滚轮缩放</span>
       </div>
+
+      {legend ? (
+        <div
+          className="em-viewport__overlay em-viewport__overlay--legend"
+          data-testid="viewport-legend"
+        >
+          <span className="em-viewport__legend-title">
+            {legend.label}（{legend.unit}）
+          </span>
+          <div
+            className="em-viewport__legend-bar"
+            style={{ background: legend.gradient }}
+            role="img"
+            aria-label={`图例：${legend.label}，低值蓝、高值红`}
+          />
+          <div className="em-viewport__legend-range">
+            <span data-testid="viewport-legend-min">{formatLegendValue(legend.min)}</span>
+            <span data-testid="viewport-legend-max">{formatLegendValue(legend.max)}</span>
+          </div>
+        </div>
+      ) : null}
 
       <div className="em-viewport__overlay em-viewport__overlay--bottom-right">
         <span className="em-viewport__hud" data-testid="viewport-camera">

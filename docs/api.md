@@ -39,24 +39,37 @@ interface CommandDefinition {
 阶段 7 起 `analysis.material`（材料库）由「未实现」转为「已实现」，
 在 `App.tsx` 中分发到 `openDialog('materials')`，打开材料库对话框。
 
+阶段 8 新增的 CAD 类命令：`model.sketch`、`model.editSketch`、`model.extrude`、
+`model.revolve`、`model.booleanUnion`、`model.cut`、`model.booleanIntersection`、
+`file.importStep`、`file.exportStep`，在 `App.tsx` 中分发到 `cadService`
+与 `uiStore`（打开草图编辑器 / 特征对话框）。
+阶段 9 起 `analysis.mesh`（前处理）已启用，在 `App.tsx` 中分发到
+`openDialog('analysis')`，打开分析前处理面板。
+阶段 11 起 `analysis.solve`（求解）与 `analysis.results`（结果查看）已启用：
+`analysis.solve` 经 `resultService.solveAndStore` 真实调用 CalculiX，
+成功后自动打开结果面板；`analysis.results` 打开 `ResultsDialog`（详见第 24 节）。
+
 ## 2. 状态存储
 
 ### useUiStore
 
-| 字段                                | 说明                                                   |
-| ----------------------------------- | ------------------------------------------------------ |
-| `treeVisible` / `propertiesVisible` | 左右面板是否显示                                       |
-| `treeWidth` / `propertiesWidth`     | 面板宽度，限制在 200 - 520 px                          |
-| `activeTool`                        | 当前工具：`select` / `sketch` / `extrude` / `cut`      |
-| `transformMode`                     | 变换工具模式：`off` / `translate` / `rotate` / `scale` |
-| `theme`                             | `dark` / `light`                                       |
-| `statusMessage`                     | 状态栏文案                                             |
-| `statusTone`                        | `idle` / `warning` / `success`                         |
-| `cameraPosition`                    | 视口回填的相机坐标，未启动视口时为 `null`              |
+| 字段                                | 说明                                                    |
+| ----------------------------------- | ------------------------------------------------------- |
+| `treeVisible` / `propertiesVisible` | 左右面板是否显示                                        |
+| `treeWidth` / `propertiesWidth`     | 面板宽度，限制在 200 - 520 px                           |
+| `activeTool`                        | 当前工具：`select` / `sketch` / `extrude` / `cut`       |
+| `transformMode`                     | 变换工具模式：`off` / `translate` / `rotate` / `scale`  |
+| `theme`                             | `dark` / `light`                                        |
+| `statusMessage`                     | 状态栏文案                                              |
+| `statusTone`                        | `idle` / `warning` / `success`                          |
+| `cameraPosition`                    | 视口回填的相机坐标，未启动视口时为 `null`               |
+| `sketchEditorObjectId`              | 草图编辑器当前编辑的对象 ID，未打开时为 `null`          |
+| `featureRequest`                    | 特征对话框请求（`{ sketchId, type }`），未打开时为 null |
 
 方法：`toggleTree`、`toggleProperties`、`resetLayout`、`setTreeWidth`、`setPropertiesWidth`、
 `setActiveTool`、`setTransformMode`、`setTheme`、`toggleTheme`、`setStatusMessage`、
-`setCameraPosition`。
+`setCameraPosition`、`openDialog`、`closeDialog`、`openFeatureDialog`、
+`openSketchEditor`、`closeSketchEditor`。
 
 ### useDocumentStore
 
@@ -85,14 +98,19 @@ interface CommandDefinition {
 
 文件：`src/core/types/document.ts`
 
-- `ProjectDocument`：工程文档。
+- `ProjectDocument`：工程文档（`schemaVersion` 当前为 `1.1`）。
 - `ModelObject`：模型对象判别联合：
   - `PrimitiveModelObject`（`kind: 'primitive'`）带 `primitiveType` 与按类型细分的
     `parameters`（`BoxParameters` / `SphereParameters` / `CylinderParameters` / `ConeParameters`）；
-  - `GenericModelObject`（`kind: 'solid' | 'mesh' | 'sketch' | 'feature'`）使用
-    `Record<string, number | string | boolean>`。
+  - `SketchModelObject`（`kind: 'sketch'`）带 `sketch: SketchData`
+    （二维实体与约束，见 `core/sketch`）；
+  - `FeatureModelObject`（`kind: 'feature'`）带 `feature: FeatureDefinition`
+    （extrude/revolve + sketchId + 可选旋转轴）与参数（拉伸距离 mm / 旋转角度°）；
+  - `SolidModelObject`（`kind: 'solid'`）带 `solid: SolidSource`
+    （boolean 并/差/交来源对象，或 imported STEP 文本 + `solidIndex`）；
+  - `MeshModelObject`（`kind: 'mesh'`）为阶段 9 有限元网格预留。
 - `Transform3D`：位置（mm）、旋转（度）、缩放。
-- `isPrimitiveObject(object)`：判断是否为基础几何体。
+- `isPrimitiveObject` / `isSketchObject` / `isFeatureObject` / `isSolidObject`：类型守卫。
 - `createTransform(position?, rotation?, scale?)`：生成变换，默认单位阵。
 - `createId(prefix)`：生成带前缀的唯一 ID。
 - `createEmptyProject(name)`：创建空工程。
@@ -325,6 +343,9 @@ confirmUnsavedChanges(projectName: string): Promise<'save' | 'discard' | 'cancel
 | `project:list-recent` / `project:add-recent` / `project:clear-recent`              | 渲染 → 主 | 最近工程列表                    |
 | `project:write-autosave` / `project:read-autosave` / `project:clear-autosave`      | 渲染 → 主 | 自动保存副本                    |
 | `project:confirm-unsaved`                                                             | 渲染 → 主 | 未保存更改确认框                |
+| `cad:read-wasm`                                                                       | 渲染 → 主 | 读取 OpenCascade wasm 二进制    |
+| `cad:import-step`                                                                     | 渲染 → 主 | 打开 STEP 文件并读取文本        |
+| `cad:export-step`                                                                     | 渲染 → 主 | 保存对话框 + 原子写入 STEP 文件 |
 
 ## 9. 快捷键调度
 
@@ -632,3 +653,283 @@ clearMeshMeasurementCache(): void;
 - `getObjectProperties` 返回体积、表面积、网格实测值与偏差、重心、
   材料与质量；未指定材料时质量为 `null`。
 - 网格实测结果按「类型 + 参数 + 缩放」缓存，参数变化时自动重新计算。
+
+## 20. 草图核心模块（阶段 8）
+
+文件：`src/core/sketch/`（纯领域模块，可独立单测）
+
+```ts
+// types.ts
+interface SketchData {
+  plane: 'xy' | 'xz' | 'yz';
+  entities: (SketchLine | SketchCircle | SketchRectangle)[]; // 直线 / 圆 / 矩形
+  constraints: SketchConstraint[];                           // 12 种约束
+}
+parsePointRef(ref: string): { entityId: string; pointKey: string }; // 'line-1.start'
+cloneSketch(sketch: SketchData): SketchData;
+
+// solver.ts
+solveSketch(sketch: SketchData): {
+  sketch: SketchData;        // 求解后的新草图（不修改原对象）
+  converged: boolean;
+  iterations: number;
+  unsatisfied: string[];     // 未满足约束的错误信息
+};
+evaluateConstraint(sketch, constraint): boolean;
+createFixConstraint(entityId, pointKey, point): SketchConstraint;
+
+// view.ts（画布映射纯函数）
+computeSketchBounds(sketch): SketchBounds;
+buildSketchViewBox(bounds, padding?): SketchViewBox;   // SVG Y 轴翻转
+clientToSketchPoint(clientX, clientY, rect, viewBox): SketchPoint;
+listSketchPoints(sketch): SketchPointHandle[];        // 矩形仅角点可约束
+createConstraintDraft(sketch, kind, entities, points, value?): SketchConstraintDraft;
+
+// profile.ts（轮廓提取）
+buildSketchProfiles(sketch): SketchProfile[]; // 外轮廓（面积最大）+ 内孔（圆或闭合回路）
+mapSketchPoint(plane, point): Vec3;           // 草图平面 → 世界坐标
+```
+
+- 求解器为自研 Levenberg–Marquardt（中心差分数值雅可比 + 部分主元高斯消元），
+  纯 TypeScript 无第三方依赖；非法输入不抛异常，进 `unsatisfied`。
+- 半径 / 宽高类求解变量始终钳制为正值；`fix` 约束以硬钉实现。
+
+## 21. CAD 核心模块（阶段 8）
+
+文件：`src/core/cad/`（纯领域模块，可独立单测）
+
+```ts
+// types.ts
+type FeatureType = 'extrude' | 'revolve';
+interface FeatureDefinition { type: FeatureType; sketchId: string; axis?: FeatureAxis }
+interface FeatureAxis { point: Vec3; direction: Vec3 }
+type BooleanOperation = 'union' | 'difference' | 'intersection';
+type SolidSource =
+  | { type: 'boolean'; operation: BooleanOperation; firstObjectId: string; secondObjectId: string }
+  | { type: 'imported'; step: string; fileName: string; solidIndex?: number };
+
+// parameters.ts
+listFeatureParameters(type, parameters): FeatureParameterEntry[];
+validateFeatureParameters(type, input): { ok: true; parameters } | { ok: false; errors };
+
+// signature.ts（依赖失效核心）
+computeObjectSignature(object: ModelObject, objects: ModelObject[]): string;
+listDependents(objectId: string, objects: ModelObject[]): ModelObject[];
+
+// transform.ts
+composeTransformMatrix(transform): Float64Array;  // R·S，与 Three.js XYZ 内旋一致
+applyTransformToPoint / applyTransformToPoint(matrix, vec): Vec3;
+isUniformScale(scale: Vec3): boolean;
+```
+
+- 签名递归聚合自身参数与依赖草图 / 布尔来源的签名，循环依赖返回 `cycle:<id>` 不死循环；
+  签名变化即派生形状缓存失效（拉取式失效，见架构文档阶段 8 章节）。
+
+## 22. 几何内核适配层（阶段 8）
+
+文件：`src/engines/kernel/`（详见 ADR-0010 与架构文档阶段 8 章节）
+
+```ts
+// types.ts
+interface GeometryKernel {
+  readonly info: KernelInfo; // name / version / license
+  createPrimitive(spec): KernelResult<KernelShape>;
+  booleanOperation(op, first, second): KernelResult<KernelShape>;
+  extrude(profile, distance, direction): KernelResult<KernelShape>;
+  revolve(profile, axis, angleDeg): KernelResult<KernelShape>;
+  transform(shape, transform): KernelResult<KernelShape>;
+  measure(shape): KernelResult<KernelMeasurements>; // 精确体积 / 表面积（mm³ / mm²）
+  tessellate(shape, deflection): KernelResult<KernelMeshData>;
+  exportStep(shape): KernelResult<string>;
+  importStep(text): KernelResult<KernelShape[]>;
+  dispose(): void;
+}
+
+type KernelStatus = 'idle' | 'loading' | 'ready' | 'failed';
+type KernelErrorCode =
+  'NOT_READY' | 'INVALID_INPUT' | 'OPERATION_FAILED' | 'UNSUPPORTED' | 'INTERNAL';
+type KernelResult<T> = { ok: true; value: T } | { ok: false; error: KernelError };
+
+// GeometryKernelAdapter.ts
+class GeometryKernelAdapter {
+  ensureReady(): Promise<KernelResult<KernelInfo>>; // 并发共享同一次加载
+  getStatus(): KernelStatus;
+  getError(): KernelError | null;
+  getInfo(): KernelInfo | null;
+  isReady(): boolean;
+  subscribe(listener): () => void;
+  // GeometryKernel 全部方法原样转发，未就绪返回 NOT_READY
+  setFactory(factory): void; // 仅测试注入
+}
+```
+
+- `OcctKernel`（`occt/occtAdapter.ts`）是唯一接触 OpenCascade.js 绑定的实现；
+  embind 重载绑定名（`_1` / `_3` / `_15`）均经真实 wasm 集成测试实测确认。
+- STEP 交换在 Emscripten FS 中固定使用 `/e.stp`、`/i.stp` 短路径。
+
+## 23. CAD 应用服务（阶段 8）
+
+文件：`src/modules/cad/`
+
+```ts
+// kernelService.ts —— 内核状态门面
+kernelService.ensureReady(): Promise<KernelResult<KernelInfo>>;
+kernelService.getStatus(): KernelStatus;
+kernelService.getError(): KernelError | null;
+kernelService.getInfo(): KernelInfo | null;
+kernelService.subscribe(listener): () => void;
+kernelService.dispose(): void;
+setKernelFactory(factory): void;   // 仅测试注入
+
+// shapeService.ts —— 形状求值 + 三级缓存（键为求值签名）
+shapeService.resolveShape(object, objects): KernelResult<KernelShape>;
+shapeService.measure(object, objects): KernelResult<KernelMeasurements>;
+shapeService.measureAll(objects): Map<string, KernelMeasurements>;
+shapeService.prepareGeometries(objects): Promise<void>;  // 内核未就绪静默跳过
+shapeService.getGeometry(object, objects): THREE.BufferGeometry | null; // 供 DisplayGeometryProvider
+shapeService.clear(): void;
+
+// cadService.ts —— 界面唯一入口（全部走可撤销命令）
+cadService.createSketch(name?): CadResult<SketchModelObject>;       // 打开编辑器
+cadService.updateSketch(objectId, sketch): CadResult<SketchModelObject>; // UpdateSketchCommand
+cadService.createFeature(sketchId, type, options?): Promise<CadResult<FeatureModelObject>>;
+cadService.booleanOperation(operation, firstId, secondId): Promise<CadResult<SolidModelObject>>;
+cadService.importStep(): Promise<CadResult<SolidModelObject[]>>;
+cadService.exportStep(objectId): Promise<CadResult<string>>;
+cadService.getKernelStatus(): KernelStatus;
+```
+
+- `createFeature` / `booleanOperation` 都**先试算成功再写入文档**，
+  求值失败明确报错，不留空对象。
+- 布尔运算先把双方变换到世界坐标再运算，结果为世界坐标下的新实体。
+- STEP 导入逐实体建对象，STEP 文本入库（按 `solidIndex` 区分多实体文件）。
+- 组件 `useKernelStatus()`（`src/components/common/useKernelStatus.ts`）
+  订阅内核状态，供状态栏与属性面板显示。
+
+## 24. 仿真核心模块与应用服务（阶段 9 ~ 10）
+
+文件：`src/core/simulation/`、`src/modules/simulation/`
+
+```ts
+// 阶段 9：网格数据、工况编辑与校验
+parseMsh22(text: string): MshParseResult;             // MSH 2.2 ASCII → Tet4 + 表面三角形
+groupTrianglesByEntity(triangles): GroupedSurface;    // 按几何面实体 tag 分组
+computeMeshQuality(positions, tets): MeshQualitySummary;
+validateSimulation(input): SimulationValidationResult; // 工况就绪性，错误阻断求解
+createSimulationCase(meshObjectId): SimulationCase;
+addFixedSupport(case, tags) / addForceLoad(case, tags, components) / addPressureLoad(case, tags, value);
+removeCaseItem(case, itemId): SimulationCase;
+
+// 阶段 9 应用服务（src/modules/simulation/）
+checkGmsh(explicitPath?): Promise<GmshStatus>;
+generateMeshForObject(objectId, elementSize, options?): Promise<GenerateMeshResult>;
+buildMeshDataFromMsh(input): { ok: true; value: MeshData; warnings: string[] } | { ok: false; errors: string[] };
+listMeshSourceObjects(document): ModelObject[];
+ensureCaseForMesh(meshObjectId): SimulationCase;
+saveSimulationCase(case): SaveCaseResult;            // 拒绝未知类型、空面组与非法数值
+validateCurrentCase(document?): SimulationValidationResult;
+clearSimulationCase(): void;
+
+// 阶段 10：求解输入、结果解析与理论基准
+buildSolverInput({ mesh, simulation, material }): SolverInputResult; // → CalculiX .inp 文本
+parseFrd(text, expectedNodeCount?): FrdParseResult;   // DISP / STRESS → 位移与 von Mises 摘要
+cantileverTheory(input): CantileverTheoryResult | null; // 悬臂梁解析解基准
+relativeError(numerical, reference): number;
+
+// 应用服务：界面唯一求解入口
+validateCase(document): SimulationValidationResult;
+solveCase(document): Promise<SolveCaseResult>;        // 真实 ccx，不模拟结果
+solveCurrentCase(): Promise<SolveCaseResult>;
+checkSolver(): Promise<Em3dCalculixCheckResult>;
+cancelSolve(jobId): Promise<boolean>;
+```
+
+`electron/preload.ts` 的 `window.em3d.simulation` 暴露：
+`checkGmsh`、`generateMesh`、`checkCalculix`、`solve`、`cancelSolve`。
+`analysis.mesh`（阶段 9）已启用：打开 `AnalysisDialog`，可完成 Gmsh 检测、网格生成、
+质量查看、面组约束/载荷编辑与工况保存；网格对象在视口中显示为半透明表面加线框。
+`analysis.solve`（阶段 10）仍是 `planned`：求解核心链路已完成，但尚未接入界面按钮，
+禁止用假按钮伪装。
+
+`documentStore.setSimulation(simulation)` 写入工程级分析工况，删除网格或其源对象时
+自动清除工况引用，避免打开工程后出现悬空引用。界面不得直接拼装求解器输入。
+
+## 25. 分析结果与后处理（阶段 11）
+
+### 结果数据模型：`src/core/simulation/resultModel.ts`
+
+```ts
+interface SimulationResult {
+  meshObjectId: string;
+  meshSourceSignature: string;   // 与当前网格不一致 → 结果过期
+  solverVersion: string | null;
+  solvedAt: string;
+  nodeCount: number;
+  tetCount: number;
+  displacement: number[];        // 0 基节点索引，x,y,z 交错（mm）
+  displacementMagnitude: number[];
+  vonMises: number[] | null;     // 相邻单元应力平均（MPa）
+  maxDisplacement / maxVonMises / minVonMises: ResultExtremeAtNode | null;
+  warnings: string[];
+}
+
+buildSimulationResult(parsed, mesh, meta): SimulationResultBuild; // 1 基 FRD 编号 → 0 基索引
+resultFieldValues(result, field): number[] | null;                // 场量取值
+valuesRange(values): { min, max } | null;
+isResultStale(result, mesh): { stale, reason };
+RESULT_FIELD_LABELS / RESULT_FIELD_UNITS;                         // 场量名称与单位
+```
+
+FRD 节点号越界直接失败；单元号越界跳过并给出警告。结果只保存在会话内存
+（`useResultStore`），不写入 `.em3d`。
+
+### 后处理纯函数：`src/core/postprocess/`
+
+```ts
+// colormap.ts：jet 色带（蓝 → 红）
+colorAt(t): RgbColor; colorForValue(v, min, max): RgbColor;
+buildLegendGradient(sampleCount?): string;   // 图例 CSS 渐变
+buildLegendTicks(min, max, count?): LegendTick[];
+
+// csvExport.ts
+buildDisplacementCsv(mesh, result): string;  // 节点号(1基)/坐标/UX..UZ/量值 (mm)
+buildStressCsv(mesh, result): string | null; // 无应力结果时返回 null
+
+// report.ts
+buildAnalysisReport(input): string;          // Markdown：求解器/网格/材料/BC/极值/警告
+```
+
+### 应用服务：`src/modules/simulation/resultService.ts`
+
+```ts
+solveAndStore(): Promise<SolveOutcome>;   // 求解 → 结果建模 → 状态 → 云图
+syncResultOverlay(): void;                // 结果/场量/比例/网格变化时重建云图
+clearResultOverlay(): void; resetResults(): void;
+exportDisplacementCsv(): Promise<ExportOutcome>;
+exportStressCsv(): Promise<ExportOutcome>;
+exportAnalysisReport(): Promise<ExportOutcome>;
+```
+
+### 渲染层
+
+- `engines/geometry/resultDisplayGeometry.ts`：`createResultSurfaceGeometry(mesh, result,
+  field, scale)` 生成变形 + 顶点色几何，并返回场量范围；不修改 `MeshData` 与结果数据。
+- `ModelLayer.setResultOverlay(objectId, geometry | null)`：云图覆盖层的生命周期由
+  渲染层管理（替换 / 清除时释放 GPU 资源）；覆盖层存在时隐藏半透明表面、保留线框。
+- `ViewportEngine.setResultOverlay` → `viewportController.setResultOverlay`。
+
+### 状态存储：`src/stores/resultStore.ts`
+
+| 字段               | 说明                                            |
+| ------------------ | ----------------------------------------------- |
+| `result`           | 最近一次真实求解结果；null 表示无结果           |
+| `log`              | 最近一次求解日志（失败也保留）                  |
+| `field`            | 云图场量（位移量值 / 分量 / von Mises）         |
+| `deformationScale` | 变形比例，1 = 真实比例，0 = 不变形，上限 20     |
+| `overlayVisible`   | 是否在视口显示云图                              |
+
+### IPC 与导出
+
+`sim:export-result` 通道：渲染进程提交「内容 + 默认文件名」，主进程弹出保存对话框
+（CSV / Markdown 过滤器）并原子写入；preload 暴露为
+`window.em3d.simulation.exportResult(content, defaultName)`。

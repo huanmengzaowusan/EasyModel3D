@@ -14,6 +14,7 @@ import {
   LEGACY_FLAT_SCHEMA_VERSION,
   PROJECT_FILE_SCHEMA_VERSION,
   PROJECT_FILE_SCHEMA_VERSION_1_0,
+  PROJECT_FILE_SCHEMA_VERSION_1_1,
 } from './schema';
 import type { Em3dFile } from './schema';
 
@@ -70,6 +71,34 @@ const MIGRATIONS: Record<string, MigrationRule> = {
     return {
       ...value,
       manifest: {
+        format: 'em3d',
+        application: 'EasyModel 3D',
+        createdAt: typeof manifest['createdAt'] === 'string' ? manifest['createdAt'] : now,
+        modifiedAt: now,
+        schemaVersion: PROJECT_FILE_SCHEMA_VERSION_1_1,
+      },
+      document: {
+        ...document,
+        schemaVersion: PROJECT_FILE_SCHEMA_VERSION_1_1,
+      },
+    };
+  },
+
+  /**
+   * v1.1：阶段 8 的工程文件。
+   * 阶段 9 为网格对象补充网格数据、为文档增加可选分析工况（simulation）。
+   *
+   * 两个新字段都是可选且向后兼容的：旧文件没有这些字段，
+   * 打开后表现为「尚未生成网格 / 尚未创建分析」，因此这一步只推进版本号。
+   */
+  [PROJECT_FILE_SCHEMA_VERSION_1_1]: (value) => {
+    const now = new Date().toISOString();
+    const manifest = isPlainObject(value['manifest']) ? value['manifest'] : {};
+    const document = isPlainObject(value['document']) ? value['document'] : {};
+    return {
+      ...value,
+      manifest: {
+        ...manifest,
         format: 'em3d',
         application: 'EasyModel 3D',
         createdAt: typeof manifest['createdAt'] === 'string' ? manifest['createdAt'] : now,

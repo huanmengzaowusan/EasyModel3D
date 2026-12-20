@@ -617,6 +617,23 @@ export class ViewportEngine {
     this.refreshTransformAttachment();
   }
 
+  /**
+   * 设置某对象的结果云图覆盖层（阶段 11）。
+   *
+   * 传入 null 清除覆盖层；几何体由模型图层负责释放。
+   */
+  setResultOverlay(objectId: string, geometry: THREE.BufferGeometry | null): void {
+    if (this.disposed) {
+      return;
+    }
+    this.modelLayer.setResultOverlay(objectId, geometry);
+  }
+
+  /** 查询某对象是否正在显示结果云图。 */
+  hasResultOverlay(objectId: string): boolean {
+    return this.modelLayer.hasResultOverlay(objectId);
+  }
+
   /** 当前已显示的模型对象数量。 */
   get modelCount(): number {
     return this.modelLayer.count;
