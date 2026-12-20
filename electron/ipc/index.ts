@@ -1,12 +1,13 @@
 import { BrowserWindow, app, ipcMain } from 'electron';
 import { IPC_CHANNELS } from './channels';
+import type { AppRuntimeInfo } from './types';
 
 /**
  * 注册所有 IPC 处理器。
  * 安全约定：渲染进程只能通过 preload 暴露的受控 API 调用此处，主进程不信任渲染进程入参。
  */
 export function registerIpcHandlers(getWindow: () => BrowserWindow | null): void {
-  ipcMain.handle(IPC_CHANNELS.appGetInfo, () => ({
+  ipcMain.handle(IPC_CHANNELS.appGetInfo, (): AppRuntimeInfo => ({
     appVersion: app.getVersion(),
     platform: process.platform,
     electronVersion: process.versions.electron ?? '',

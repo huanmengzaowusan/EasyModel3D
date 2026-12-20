@@ -1,12 +1,9 @@
-import { useDocumentStore } from '../../stores/documentStore';
+import { selectSelectedObject, useDocumentStore } from '../../stores/documentStore';
 import './PropertiesPanel.css';
 
 export function PropertiesPanel() {
   const document = useDocumentStore((state) => state.document);
-  const selectedObjectId = useDocumentStore((state) => state.selectedObjectId);
-  const selectedObject = selectedObjectId
-    ? (document.objects.find((object) => object.id === selectedObjectId) ?? null)
-    : null;
+  const selectedObject = useDocumentStore(selectSelectedObject);
 
   return (
     <div className="em-panel em-properties" data-testid="properties-panel">

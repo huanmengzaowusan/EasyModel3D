@@ -58,6 +58,12 @@ app.whenReady().then(async () => {
     await win.loadFile(rendererFile);
     win.webContents.startPainting();
 
+    if (process.argv[3] === 'menu') {
+      await win.webContents.executeJavaScript(
+        "document.querySelectorAll('.em-menubar__trigger')[0].click();",
+      );
+    }
+
     // 等待界面完成首次渲染与异步运行时信息回填。
     await new Promise((resolve) => setTimeout(resolve, 3000));
 

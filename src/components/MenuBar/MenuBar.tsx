@@ -62,9 +62,9 @@ export function MenuBar({ onCommand }: MenuBarProps) {
                 {menu.label}
               </button>
               {isOpen ? (
-                <div className="em-menu" role="menu" aria-label={menu.label}>
+                <ul className="em-menu" role="menu" aria-label={menu.label}>
                   <MenuItems items={menu.items} onSelect={handleSelect} />
-                </div>
+                </ul>
               ) : null}
             </li>
           );
@@ -81,7 +81,7 @@ interface MenuItemsProps {
 
 function MenuItems({ items, onSelect }: MenuItemsProps) {
   return (
-    <ul className="em-menu__list">
+    <>
       {items.map((item, index) => {
         if (item.type === 'separator') {
           return <li key={'separator-' + index} className="em-menu__separator" role="separator" />;
@@ -89,7 +89,7 @@ function MenuItems({ items, onSelect }: MenuItemsProps) {
         const command = getCommand(item.commandId);
         const enabled = command.status === 'implemented';
         return (
-          <li key={item.commandId}>
+          <li key={item.commandId} role="none">
             <button
               type="button"
               role="menuitem"
@@ -117,6 +117,6 @@ function MenuItems({ items, onSelect }: MenuItemsProps) {
           </li>
         );
       })}
-    </ul>
+    </>
   );
 }

@@ -58,6 +58,8 @@
 }
 
 .em-menu {
+  list-style: none;
+  margin: 0;
   position: absolute;
   top: calc(100% + 3px);
   left: 0;
@@ -68,12 +70,6 @@
   border-radius: var(--em-radius-md);
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
   z-index: var(--em-z-menu);
-}
-
-.em-menu__list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
 }
 
 .em-menu__item {

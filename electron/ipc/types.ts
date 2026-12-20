@@ -6,7 +6,3 @@ export interface AppRuntimeInfo {
   chromeVersion: string;
   nodeVersion: string;
 }
-
-export interface WindowState {
-  maximized: boolean;
-}

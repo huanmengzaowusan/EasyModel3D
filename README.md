@@ -72,7 +72,7 @@ EasyModel3D/
 │   ├── unit/
 │   └── components/
 ├── docs/                      # 架构、需求、数据格式、API、测试计划、决策记录
-└── materials/                 # 材料库（阶段 7 引入）
+└── screenshots/                # 阶段验收截图
 ```
 
 ## 当前阶段功能

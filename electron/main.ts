@@ -34,8 +34,9 @@ function createWindow(): void {
     void shell.openExternal(url);
     return { action: 'deny' };
   });
-  mainWindow.webContents.on('will-navigate', (event) => {
-    if (DEV_SERVER_URL && !mainWindow?.webContents.getURL().startsWith(DEV_SERVER_URL)) {
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    const allowed = DEV_SERVER_URL ? url.startsWith(DEV_SERVER_URL) : url.startsWith('file://');
+    if (!allowed) {
       event.preventDefault();
     }
   });
@@ -52,6 +53,9 @@ function createWindow(): void {
 }
 
 void app.whenReady().then(() => {
+  console.log(
+    `[EasyModel 3D] v${app.getVersion()} 启动，模式：${DEV_SERVER_URL ? '开发' : '生产'}`,
+  );
   // 使用应用内实现的菜单栏，隐藏 Electron 默认菜单。
   Menu.setApplicationMenu(null);
   registerIpcHandlers(() => mainWindow);
