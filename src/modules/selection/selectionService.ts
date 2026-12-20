@@ -15,7 +15,7 @@ import {
   TransformObjectCommand,
   UpdateParametersCommand,
 } from '../../core/history/commands';
-import { updatePrimitiveParametersCommand } from '../../core/modeling/updateParametersCommand';
+import { updateObjectParametersCommand } from '../../core/modeling/updateParametersCommand';
 import {
   clampTransform,
   updateObjectTransformCommand,
@@ -83,8 +83,9 @@ export const selectionService = {
   },
 
   /**
-   * 修改选中对象的尺寸参数。
+   * 修改选中对象的参数。
    *
+   * 覆盖基础几何体的尺寸参数与特征的拉伸距离 / 旋转角度；
    * 未提供的参数保持原值；非法值返回错误且不写入文档。
    */
   updateParameters(input: Record<string, unknown>): EditingResult {
@@ -94,7 +95,7 @@ export const selectionService = {
       return fail(['未选中对象']);
     }
 
-    const result = updatePrimitiveParametersCommand(target, input);
+    const result = updateObjectParametersCommand(target, input);
     if (!result.ok) {
       return fail(result.errors);
     }

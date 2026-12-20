@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { describeUnavailableReason, isCommandAvailable } from '../../core/commands/availability';
 import { getCommand, PLANNED_BADGE_TEXT, type CommandId } from '../../core/commands/registry';
+import { isSketchObject } from '../../core/types/document';
+import { selectSelectedObject, useDocumentStore } from '../../stores/documentStore';
 import { useHistoryStore } from '../../stores/historyStore';
 import { useProjectStore } from '../../stores/projectStore';
 import { MENUS, type MenuItemConfig } from './menuConfig';
@@ -113,7 +115,14 @@ function MenuItems({ items, onSelect, onOpenRecent }: MenuItemsProps) {
   // 撤销 / 重做的可用状态来自历史栈。
   const canUndo = useHistoryStore((state) => state.canUndo);
   const canRedo = useHistoryStore((state) => state.canRedo);
-  const availability = { canUndo, canRedo };
+  // 选中状态决定草图类与布尔类命令是否可用。
+  const selectedObject = useDocumentStore(selectSelectedObject);
+  const availability = {
+    canUndo,
+    canRedo,
+    hasSelection: selectedObject !== null,
+    hasSketchSelection: selectedObject !== null && isSketchObject(selectedObject),
+  };
 
   return (
     <>

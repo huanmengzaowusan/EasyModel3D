@@ -6,8 +6,16 @@
  */
 
 import type { MaterialSnapshot } from '../materials/types';
+import type { FeatureDefinition, SolidSource } from '../cad/types';
+import type { SketchData } from '../sketch/types';
 
-export const SCHEMA_VERSION = '1.0';
+/**
+ * 工程文档结构版本。
+ *
+ * 阶段 8 升级为 1.1：新增草图（sketch）、特征（feature）与实体（solid）三类对象。
+ * 历史版本的工程文件由 core/project/migrations.ts 逐级迁移到当前版本。
+ */
+export const SCHEMA_VERSION = '1.1';
 
 export type Vec3 = [number, number, number];
 
@@ -24,6 +32,9 @@ export interface Transform3D {
 }
 
 export type ModelObjectKind = 'primitive' | 'solid' | 'mesh' | 'sketch' | 'feature';
+
+/** 通用参数记录：各对象的可编辑参数都走这条通道。 */
+export type ObjectParameterRecord = Record<string, number | string | boolean>;
 
 export type PrimitiveType = 'box' | 'sphere' | 'cylinder' | 'cone';
 
@@ -88,17 +99,61 @@ export interface PrimitiveModelObject extends ModelObjectBase {
   parameters: PrimitiveParameters;
 }
 
-/** 实体、网格、草图与特征等后续阶段使用的通用对象。 */
-export interface GenericModelObject extends ModelObjectBase {
-  kind: Exclude<ModelObjectKind, 'primitive'>;
-  parameters: Record<string, number | string | boolean>;
+/** 阶段 8：草图对象，保存二维几何与约束。 */
+export interface SketchModelObject extends ModelObjectBase {
+  kind: 'sketch';
+  sketch: SketchData;
+  /** 草图对象的可编辑参数（当前为空，保留统一的参数读写通道）。 */
+  parameters: ObjectParameterRecord;
 }
 
-export type ModelObject = PrimitiveModelObject | GenericModelObject;
+/** 阶段 8：特征对象，由草图加参数生成实体。 */
+export interface FeatureModelObject extends ModelObjectBase {
+  kind: 'feature';
+  feature: FeatureDefinition;
+  /** 特征参数：拉伸距离（mm）、旋转角度（°）。 */
+  parameters: ObjectParameterRecord;
+}
+
+/** 阶段 8：实体对象，由布尔运算或 STEP 导入得到。 */
+export interface SolidModelObject extends ModelObjectBase {
+  kind: 'solid';
+  solid: SolidSource;
+  /** 实体对象的可编辑参数（当前为空，保留统一的参数读写通道）。 */
+  parameters: ObjectParameterRecord;
+}
+
+/** 网格对象（规划中，阶段 9 网格生成后使用）。 */
+export interface MeshModelObject extends ModelObjectBase {
+  kind: 'mesh';
+  parameters: ObjectParameterRecord;
+}
+
+export type ModelObject =
+  | PrimitiveModelObject
+  | SketchModelObject
+  | FeatureModelObject
+  | SolidModelObject
+  | MeshModelObject;
 
 /** 判断对象是否为阶段 3 的基础几何体。 */
 export function isPrimitiveObject(object: ModelObject): object is PrimitiveModelObject {
   return object.kind === 'primitive';
+}
+
+/** 判断对象是否为草图。 */
+export function isSketchObject(object: ModelObject): object is SketchModelObject {
+  return object.kind === 'sketch';
+}
+
+/** 判断对象是否为特征。 */
+export function isFeatureObject(object: ModelObject): object is FeatureModelObject {
+  return object.kind === 'feature';
+}
+
+/** 判断对象是否为实体。 */
+export function isSolidObject(object: ModelObject): object is SolidModelObject {
+  return object.kind === 'solid';
 }
 
 /** 单位变换矩阵。 */

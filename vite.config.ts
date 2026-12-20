@@ -12,9 +12,22 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
   },
+  // OpenCascade 胶水代码体积大且自带 wasm 加载逻辑，交给 Vite 直接处理更稳定。
+  optimizeDeps: {
+    exclude: ['opencascade.js'],
+  },
   build: {
     outDir: 'dist/renderer',
     emptyOutDir: true,
     sourcemap: true,
+    rollupOptions: {
+      output: {
+        // 几何内核的 wasm 需要稳定文件名：主进程按固定路径读取它。
+        assetFileNames: (asset) =>
+          asset.names?.some((name) => name.endsWith('opencascade.wasm.wasm'))
+            ? 'assets/opencascade.wasm'
+            : 'assets/[name]-[hash][extname]',
+      },
+    },
   },
 });

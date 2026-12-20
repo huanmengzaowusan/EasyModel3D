@@ -16,7 +16,9 @@ describe('工程文件版本迁移', () => {
   });
 
   it('版本探测优先读取 manifest', () => {
-    expect(detectSchemaVersion(JSON.parse(createSampleFileText()))).toBe('1.0');
+    expect(detectSchemaVersion(JSON.parse(createSampleFileText()))).toBe(
+      PROJECT_FILE_SCHEMA_VERSION,
+    );
   });
 
   it('版本探测可识别扁平文档', () => {
@@ -33,7 +35,7 @@ describe('工程文件版本迁移', () => {
   it('旧版本扁平文件被迁移到当前版本', () => {
     const result = migrateProjectFile(JSON.parse(createLegacyFlatFileText()));
     expect(result.ok).toBe(true);
-    expect(result.applied).toEqual(['0.9 → 1.0']);
+    expect(result.applied).toEqual(['0.9 → 1.0', '1.0 → 1.1']);
     expect(result.file?.manifest.schemaVersion).toBe(PROJECT_FILE_SCHEMA_VERSION);
     expect(result.file?.document.name).toBe('DemoPart');
   });

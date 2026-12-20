@@ -4,3 +4,4 @@ export {
   SPHERE_WIDTH_SEGMENTS,
   createPrimitiveGeometry,
 } from './primitiveGeometry';
+export { SKETCH_CIRCLE_SEGMENTS, createSketchLineGeometry } from './sketchGeometry';

@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import type { FeatureType } from '../core/cad/types';
 import type { TransformMode } from '../core/types/viewport';
 
 export type ThemeMode = 'dark' | 'light';
@@ -8,7 +9,13 @@ export type ActiveTool = 'select' | 'sketch' | 'extrude' | 'cut';
 
 export type StatusTone = 'idle' | 'warning' | 'success';
 
-export type DialogKind = 'about' | 'shortcuts' | 'recovery' | 'materials';
+export type DialogKind = 'about' | 'shortcuts' | 'recovery' | 'materials' | 'feature';
+
+/** 特征参数对话框的创建请求：由哪张草图生成哪种特征。 */
+export interface FeatureDialogRequest {
+  sketchId: string;
+  type: FeatureType;
+}
 
 export const PANEL_MIN_WIDTH = 200;
 export const PANEL_MAX_WIDTH = 520;
@@ -64,6 +71,10 @@ export interface UiState {
   statusMessage: string;
   statusTone: StatusTone;
   activeDialog: DialogKind | null;
+  /** 特征参数对话框的创建请求；null 表示没有待创建的特征。 */
+  featureRequest: FeatureDialogRequest | null;
+  /** 当前正在编辑的草图对象 ID；null 表示草图编辑器未打开。 */
+  sketchEditorObjectId: string | null;
   toggleTree: () => void;
   toggleProperties: () => void;
   resetLayout: () => void;
@@ -77,6 +88,12 @@ export interface UiState {
   setCameraPosition: (position: [number, number, number] | null) => void;
   openDialog: (kind: DialogKind) => void;
   closeDialog: () => void;
+  /** 打开特征参数对话框并记录创建请求。 */
+  openFeatureDialog: (request: FeatureDialogRequest) => void;
+  /** 打开草图编辑器。 */
+  openSketchEditor: (objectId: string) => void;
+  /** 关闭草图编辑器。 */
+  closeSketchEditor: () => void;
 }
 
 export const useUiStore = create<UiState>()(
@@ -93,6 +110,8 @@ export const useUiStore = create<UiState>()(
       statusMessage: '就绪',
       statusTone: 'idle',
       activeDialog: null,
+      featureRequest: null,
+      sketchEditorObjectId: null,
       toggleTree: () => set((state) => ({ treeVisible: !state.treeVisible })),
       toggleProperties: () => set((state) => ({ propertiesVisible: !state.propertiesVisible })),
       resetLayout: () =>
@@ -125,7 +144,10 @@ export const useUiStore = create<UiState>()(
         }
       },
       openDialog: (kind) => set({ activeDialog: kind }),
-      closeDialog: () => set({ activeDialog: null }),
+      closeDialog: () => set({ activeDialog: null, featureRequest: null }),
+      openFeatureDialog: (request) => set({ activeDialog: 'feature', featureRequest: request }),
+      openSketchEditor: (objectId) => set({ sketchEditorObjectId: objectId }),
+      closeSketchEditor: () => set({ sketchEditorObjectId: null }),
     }),
     {
       name: 'em3d.ui-layout',

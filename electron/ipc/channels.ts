@@ -20,6 +20,9 @@ export const IPC_CHANNELS = {
   projectReadAutosave: 'project:read-autosave',
   projectClearAutosave: 'project:clear-autosave',
   projectConfirmUnsaved: 'project:confirm-unsaved',
+  cadReadWasm: 'cad:read-wasm',
+  cadImportStep: 'cad:import-step',
+  cadExportStep: 'cad:export-step',
 } as const;
 
 export type IpcChannel = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS];

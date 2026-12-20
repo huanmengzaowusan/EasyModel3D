@@ -10,6 +10,7 @@ import {
   type ModelObject,
   type Vec3,
 } from '../../src/core/types/document';
+import { createEmptySketch } from '../../src/core/sketch/types';
 
 function createObject(kind: ModelObject['kind'], name: string): ModelObject {
   const base = {
@@ -27,7 +28,31 @@ function createObject(kind: ModelObject['kind'], name: string): ModelObject {
       parameters: { width: 100, height: 50, depth: 30 },
     };
   }
-  return { ...base, kind, parameters: {} };
+  if (kind === 'sketch') {
+    return { ...base, kind: 'sketch', sketch: createEmptySketch(), parameters: {} };
+  }
+  if (kind === 'feature') {
+    return {
+      ...base,
+      kind: 'feature',
+      feature: { type: 'extrude', sketchId: 'sketch-1' },
+      parameters: { distance: 20 },
+    };
+  }
+  if (kind === 'solid') {
+    return {
+      ...base,
+      kind: 'solid',
+      solid: {
+        type: 'boolean',
+        operation: 'union',
+        firstObjectId: 'body-1',
+        secondObjectId: 'body-2',
+      },
+      parameters: {},
+    };
+  }
+  return { ...base, kind: 'mesh', parameters: {} };
 }
 
 describe('工程文档模型', () => {

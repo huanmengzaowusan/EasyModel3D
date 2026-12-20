@@ -30,7 +30,7 @@ describe('工程文件载入', () => {
   it('旧版本文件经迁移后载入成功', () => {
     const result = loadProjectFile(createLegacyFlatFileText());
     expect(result.ok).toBe(true);
-    expect(result.applied).toEqual(['0.9 → 1.0']);
+    expect(result.applied).toEqual(['0.9 → 1.0', '1.0 → 1.1']);
     expect(result.document?.name).toBe('DemoPart');
   });
 

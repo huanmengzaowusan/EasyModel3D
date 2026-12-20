@@ -1,5 +1,7 @@
 import { isCommandAvailable, describeUnavailableReason } from '../../core/commands/availability';
 import { getCommand, PLANNED_BADGE_TEXT, type CommandId } from '../../core/commands/registry';
+import { isSketchObject } from '../../core/types/document';
+import { selectSelectedObject, useDocumentStore } from '../../stores/documentStore';
 import { useHistoryStore } from '../../stores/historyStore';
 import { useUiStore } from '../../stores/uiStore';
 import { TOOLBAR_GROUPS, type ToolbarItemConfig } from './toolbarConfig';
@@ -15,7 +17,14 @@ export function Toolbar({ onCommand }: ToolbarProps) {
   // 撤销 / 重做的可用状态来自历史栈，快照变化时按钮实时启用或禁用。
   const canUndo = useHistoryStore((state) => state.canUndo);
   const canRedo = useHistoryStore((state) => state.canRedo);
-  const availability = { canUndo, canRedo };
+  // 选中状态决定草图类与布尔类命令是否可用。
+  const selectedObject = useDocumentStore(selectSelectedObject);
+  const availability = {
+    canUndo,
+    canRedo,
+    hasSelection: selectedObject !== null,
+    hasSketchSelection: selectedObject !== null && isSketchObject(selectedObject),
+  };
 
   return (
     <div className="em-toolbar" role="toolbar" aria-label="工具栏" data-testid="toolbar">

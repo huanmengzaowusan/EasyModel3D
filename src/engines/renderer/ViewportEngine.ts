@@ -188,7 +188,7 @@ export class ViewportEngine {
     this.scene.add(this.axes);
 
     // 模型图层：把文档中的模型对象渲染到 contentRoot。
-    this.modelLayer = new ModelLayer(this.contentRoot, this.palette);
+    this.modelLayer = new ModelLayer(this.contentRoot, this.palette, options.meshProvider);
 
     let error: Error | null = null;
     const factory = options.createRenderer ?? createWebGLRenderer;

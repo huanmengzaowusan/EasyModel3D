@@ -5,3 +5,4 @@ export { UpdateParametersCommand, type ObjectParameters } from './updateParamete
 export { RenameObjectCommand } from './renameObjectCommand';
 export { SetVisibilityCommand } from './setVisibilityCommand';
 export { SetMaterialCommand } from './setMaterialCommand';
+export { UpdateSketchCommand } from './updateSketchCommand';

@@ -21,11 +21,18 @@ export {
   createLights,
   createScene,
 } from './sceneSetup';
-export { ModelLayer, applyTransform, createModelMaterial, createModelMesh } from './modelLayer';
+export {
+  ModelLayer,
+  applyTransform,
+  createModelMaterial,
+  createModelMesh,
+  createSketchLineMaterial,
+} from './modelLayer';
 export { pickObjectId, toNormalizedPointer, type NormalizedPointer } from './picking';
 export { VIEWPORT_PALETTES, type ViewportPalette } from './theme';
 export type {
   CameraInfo,
+  DisplayGeometryProvider,
   RendererFactory,
   RendererSurface,
   TransformMode,

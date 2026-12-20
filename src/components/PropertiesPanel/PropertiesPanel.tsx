@@ -1,14 +1,29 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Trash2 } from 'lucide-react';
+import { Pencil, Trash2 } from 'lucide-react';
+import { listFeatureParameters } from '../../core/cad/parameters';
+import { BOOLEAN_OPERATION_LABELS, FEATURE_TYPE_LABELS } from '../../core/cad/types';
+import { listDependents } from '../../core/cad/signature';
 import { getPrimitiveSpec, listPrimitiveParameters } from '../../core/modeling/primitiveSpecs';
-import { isPrimitiveObject, type Vec3 } from '../../core/types/document';
+import { countSketchEntities } from '../../core/sketch/profile';
+import {
+  isFeatureObject,
+  isPrimitiveObject,
+  isSketchObject,
+  isSolidObject,
+  type ModelObject,
+  type Vec3,
+} from '../../core/types/document';
 import { convertMass, formatMeasurement } from '../../core/units';
+import { shapeService } from '../../modules/cad/shapeService';
+import type { KernelMeasurements } from '../../engines/kernel/types';
 import { materialService } from '../../modules/materials/materialService';
 import { propertiesService } from '../../modules/properties/propertiesService';
 import { selectionService, type EditingResult } from '../../modules/selection/selectionService';
 import { selectSelectedObject, useDocumentStore } from '../../stores/documentStore';
 import { useUiStore } from '../../stores/uiStore';
+import { useKernelStatus } from '../common/useKernelStatus';
 import { EngineeringProperties } from './EngineeringProperties';
+import { KernelProperties } from './KernelProperties';
 import { MaterialSelector } from './MaterialSelector';
 import { NumberField } from './NumberField';
 import './PropertiesPanel.css';
@@ -79,6 +94,8 @@ export function PropertiesPanel() {
   const document = useDocumentStore((state) => state.document);
   const selectedObject = useDocumentStore(selectSelectedObject);
   const setStatusMessage = useUiStore((state) => state.setStatusMessage);
+  const openSketchEditor = useUiStore((state) => state.openSketchEditor);
+  const { status: kernelStatus } = useKernelStatus();
 
   /** 统一的编辑反馈：成功提示绿色，失败提示警告色并返回 false。 */
   const report = useCallback(
@@ -165,9 +182,16 @@ export function PropertiesPanel() {
   );
 
   const materials = useMemo(() => materialService.list(), []);
+  // 内核精确测量：内核未就绪时不测量，避免界面出现无意义的错误提示。
+  const kernelMeasurements = useMemo(() => {
+    if (kernelStatus !== 'ready') {
+      return new Map<string, KernelMeasurements>();
+    }
+    return shapeService.measureAll(document.objects);
+  }, [document.objects, kernelStatus]);
   const summary = useMemo(
-    () => propertiesService.getProjectSummary(document.objects),
-    [document.objects],
+    () => propertiesService.getProjectSummary(document.objects, kernelMeasurements),
+    [document.objects, kernelMeasurements],
   );
   const properties = useMemo(
     () => propertiesService.getObjectProperties(selectedObject),
@@ -178,6 +202,56 @@ export function PropertiesPanel() {
     selectedObject && isPrimitiveObject(selectedObject)
       ? listPrimitiveParameters(selectedObject.primitiveType, selectedObject.parameters)
       : [];
+
+  // 阶段 8：按对象类型给出对应的参数与信息区块。
+  const sketchObject = selectedObject && isSketchObject(selectedObject) ? selectedObject : null;
+  const featureObject = selectedObject && isFeatureObject(selectedObject) ? selectedObject : null;
+  const solidObject = selectedObject && isSolidObject(selectedObject) ? selectedObject : null;
+  const featureParameters = featureObject
+    ? listFeatureParameters(featureObject.feature.type, featureObject.parameters)
+    : [];
+  const sketchCounts = sketchObject ? countSketchEntities(sketchObject.sketch) : null;
+  const dependents = selectedObject ? listDependents(selectedObject.id, document.objects) : [];
+
+  /** 按对象 ID 取得名称，引用失效时明确说明。 */
+  const objectNameOf = (objectId: string): string => {
+    const target = document.objects.find((object) => object.id === objectId);
+    return target ? target.name : '（对象已删除）';
+  };
+
+  const solidSourceText =
+    solidObject === null
+      ? ''
+      : solidObject.solid.type === 'boolean'
+        ? `${BOOLEAN_OPERATION_LABELS[solidObject.solid.operation]}：${objectNameOf(
+            solidObject.solid.firstObjectId,
+          )} 与 ${objectNameOf(solidObject.solid.secondObjectId)}`
+        : `STEP 导入（${solidObject.solid.fileName}）`;
+
+  /** 对象类型的中文名称。 */
+  const objectTypeLabel = (object: ModelObject): string => {
+    if (isPrimitiveObject(object)) {
+      return getPrimitiveSpec(object.primitiveType).label;
+    }
+    if (isSketchObject(object)) {
+      return '草图';
+    }
+    if (isFeatureObject(object)) {
+      return `${FEATURE_TYPE_LABELS[object.feature.type]}特征`;
+    }
+    if (isSolidObject(object)) {
+      return '实体';
+    }
+    return '网格';
+  };
+
+  /** 打开选中草图的编辑器。 */
+  const handleEditSketch = useCallback(() => {
+    if (!selectedObject) {
+      return;
+    }
+    openSketchEditor(selectedObject.id);
+  }, [openSketchEditor, selectedObject]);
 
   return (
     <div className="em-panel em-properties" data-testid="properties-panel">
@@ -259,9 +333,7 @@ export function PropertiesPanel() {
                   <div className="em-properties__row">
                     <dt>类型</dt>
                     <dd data-testid="properties-object-type">
-                      {isPrimitiveObject(selectedObject)
-                        ? getPrimitiveSpec(selectedObject.primitiveType).label
-                        : selectedObject.kind}
+                      {objectTypeLabel(selectedObject)}
                     </dd>
                   </div>
                   <div className="em-properties__row">
@@ -287,6 +359,90 @@ export function PropertiesPanel() {
                   ))}
                 </div>
               ) : null}
+
+              {sketchObject && sketchCounts ? (
+                <div className="em-properties__group" data-testid="properties-sketch">
+                  <span className="em-properties__group-title">草图</span>
+                  <dl className="em-properties__list">
+                    <div className="em-properties__row">
+                      <dt>所在平面</dt>
+                      <dd>{sketchObject.sketch.plane.toUpperCase()}</dd>
+                    </div>
+                    <div className="em-properties__row">
+                      <dt>几何实体</dt>
+                      <dd>
+                        {sketchCounts.lines + sketchCounts.circles + sketchCounts.rectangles}
+                      </dd>
+                    </div>
+                    <div className="em-properties__row">
+                      <dt>约束</dt>
+                      <dd>{sketchCounts.constraints}</dd>
+                    </div>
+                    <div className="em-properties__row">
+                      <dt>依赖它的特征</dt>
+                      <dd>{dependents.length}</dd>
+                    </div>
+                  </dl>
+                  <button
+                    type="button"
+                    className="em-properties__action"
+                    onClick={handleEditSketch}
+                    data-testid="properties-edit-sketch"
+                  >
+                    <Pencil size={12} strokeWidth={1.8} />
+                    编辑草图
+                  </button>
+                </div>
+              ) : null}
+
+              {featureObject ? (
+                <div className="em-properties__group" data-testid="properties-feature">
+                  <span className="em-properties__group-title">特征</span>
+                  <dl className="em-properties__list">
+                    <div className="em-properties__row">
+                      <dt>特征类型</dt>
+                      <dd>{FEATURE_TYPE_LABELS[featureObject.feature.type]}</dd>
+                    </div>
+                    <div className="em-properties__row">
+                      <dt>依赖草图</dt>
+                      <dd data-testid="properties-feature-sketch">
+                        {objectNameOf(featureObject.feature.sketchId)}
+                      </dd>
+                    </div>
+                  </dl>
+                  {featureParameters.map((parameter) => (
+                    <NumberField
+                      key={parameter.key}
+                      label={parameter.label}
+                      value={parameter.value}
+                      unit={parameter.unit}
+                      step={parameter.step}
+                      testId={'properties-parameter-' + parameter.key}
+                      onCommit={commitParameter(parameter.key)}
+                    />
+                  ))}
+                  <p className="em-properties__note">
+                    修改特征参数后会自动重新求值；草图变化时，依赖它的特征同样会自动重算。
+                  </p>
+                </div>
+              ) : null}
+
+              {solidObject ? (
+                <div className="em-properties__group" data-testid="properties-solid">
+                  <span className="em-properties__group-title">实体</span>
+                  <dl className="em-properties__list">
+                    <div className="em-properties__row">
+                      <dt>来源</dt>
+                      <dd data-testid="properties-solid-source">{solidSourceText}</dd>
+                    </div>
+                  </dl>
+                  <p className="em-properties__note">
+                    实体保存的是生成配方：来源对象变化时结果会自动重新计算。
+                  </p>
+                </div>
+              ) : null}
+
+              <KernelProperties object={selectedObject} objects={document.objects} />
 
               <div className="em-properties__group" data-testid="properties-material">
                 <span className="em-properties__group-title">材料</span>

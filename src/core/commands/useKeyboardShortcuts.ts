@@ -18,10 +18,12 @@ function isEditableTarget(target: EventTarget | null): boolean {
 export function useKeyboardShortcuts(runCommand: (commandId: CommandId) => void): void {
   const setStatusMessage = useUiStore((state) => state.setStatusMessage);
   const activeDialog = useUiStore((state) => state.activeDialog);
+  const sketchEditorObjectId = useUiStore((state) => state.sketchEditorObjectId);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (activeDialog !== null) {
+      // 草图编辑器打开时不响应全局快捷键，避免误触发建模命令。
+      if (activeDialog !== null || sketchEditorObjectId !== null) {
         return;
       }
       if (isEditableTarget(event.target)) {
@@ -49,5 +51,5 @@ export function useKeyboardShortcuts(runCommand: (commandId: CommandId) => void)
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeDialog, runCommand, setStatusMessage]);
+  }, [activeDialog, runCommand, setStatusMessage, sketchEditorObjectId]);
 }

@@ -1,8 +1,13 @@
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ModelLayer } from '../../src/engines/renderer/modelLayer';
 import { VIEWPORT_PALETTES } from '../../src/engines/renderer/theme';
-import type { ModelObject, PrimitiveModelObject } from '../../src/core/types/document';
+import type {
+  FeatureModelObject,
+  ModelObject,
+  PrimitiveModelObject,
+  SketchModelObject,
+} from '../../src/core/types/document';
 
 function box(id: string, width: number, height: number, depth: number): PrimitiveModelObject {
   return {
@@ -135,6 +140,82 @@ describe('模型图层', () => {
 
     expect(layer.getPickableMeshes()).toHaveLength(1);
     expect(layer.getPickableMeshes()[0].userData.objectId).toBe('body-2');
+  });
+
+  it('草图以线框方式显示，不参与网格拾取', () => {
+    const { layer, root } = createLayer();
+    const sketch: SketchModelObject = {
+      id: 'sketch-1',
+      name: '草图 1',
+      kind: 'sketch',
+      sketch: {
+        plane: 'xy',
+        entities: [
+          { id: 'r1', kind: 'rectangle', corner: { x: 0, y: 0 }, width: 10, height: 20 },
+        ],
+        constraints: [],
+      },
+      parameters: {},
+      transform: { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
+      materialId: null,
+      visible: true,
+    };
+
+    layer.reconcile([sketch]);
+
+    expect(layer.count).toBe(1);
+    expect(layer.getSketchLines('sketch-1')).toBeTruthy();
+    expect(layer.getMesh('sketch-1')).toBeUndefined();
+    expect(layer.getPickableMeshes()).toHaveLength(0);
+    expect(root.children).toHaveLength(1);
+  });
+
+  it('特征对象使用显示几何提供器给出的网格', () => {
+    const root = new THREE.Group();
+    const geometry = new THREE.BoxGeometry(1, 1, 1);
+    const provider = vi.fn(() => geometry);
+    const layer = new ModelLayer(root, VIEWPORT_PALETTES.dark, provider);
+    const feature: FeatureModelObject = {
+      id: 'feature-1',
+      name: '拉伸体',
+      kind: 'feature',
+      feature: { type: 'extrude', sketchId: 'sketch-1' },
+      parameters: { distance: 10 },
+      transform: { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
+      materialId: null,
+      visible: true,
+    };
+
+    layer.reconcile([feature]);
+
+    expect(provider).toHaveBeenCalledTimes(1);
+    expect(layer.getMesh('feature-1')?.geometry).toBe(geometry);
+    expect(layer.count).toBe(1);
+  });
+
+  it('提供器暂时拿不到数据时保留上一帧网格', () => {
+    const root = new THREE.Group();
+    const geometry = new THREE.BoxGeometry(1, 1, 1);
+    let available = true;
+    const provider = vi.fn(() => (available ? geometry : null));
+    const layer = new ModelLayer(root, VIEWPORT_PALETTES.dark, provider);
+    const feature: FeatureModelObject = {
+      id: 'feature-1',
+      name: '拉伸体',
+      kind: 'feature',
+      feature: { type: 'extrude', sketchId: 'sketch-1' },
+      parameters: { distance: 10 },
+      transform: { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
+      materialId: null,
+      visible: true,
+    };
+
+    layer.reconcile([feature]);
+    available = false;
+    layer.reconcile([feature]);
+
+    expect(layer.getMesh('feature-1')?.geometry).toBe(geometry);
+    expect(layer.count).toBe(1);
   });
 
   it('非基础几何体对象暂不显示', () => {

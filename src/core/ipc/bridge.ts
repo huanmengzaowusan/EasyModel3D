@@ -24,6 +24,20 @@ export async function fetchRuntimeInfo(): Promise<Em3dRuntimeInfo | null> {
 }
 
 /**
+ * 几何内核与 STEP 交换桥接。
+ *
+ * 浏览器预览模式（直接用 Vite 打开页面）没有预加载脚本，
+ * 此时返回 null，调用方必须给出明确提示而不是静默失败。
+ */
+export function getKernelBridge(): Em3dBridge['kernel'] | null {
+  const bridge = getDesktopBridge();
+  if (!bridge || !bridge.kernel) {
+    return null;
+  }
+  return bridge.kernel;
+}
+
+/**
  * 工程文件桥接。
  *
  * 浏览器预览模式（直接用 Vite 打开页面）没有预加载脚本，

@@ -50,6 +50,33 @@ declare global {
     error?: string;
   }
 
+  /** 几何内核 wasm 二进制读取结果。 */
+  interface Em3dWasmReadResult {
+    ok: boolean;
+    data?: Uint8Array;
+    error?: string;
+  }
+
+  /** STEP 导入结果。 */
+  interface Em3dStepImportResult {
+    ok: boolean;
+    canceled: boolean;
+    content?: string;
+    /** 所选文件的文件名（含扩展名），用于显示来源。 */
+    fileName?: string;
+    /** 所选文件的完整路径。 */
+    filePath?: string;
+    error?: string;
+  }
+
+  /** STEP 导出结果。 */
+  interface Em3dStepExportResult {
+    ok: boolean;
+    canceled: boolean;
+    filePath?: string;
+    error?: string;
+  }
+
   interface Em3dBridge {
     app: {
       getInfo(): Promise<Em3dRuntimeInfo>;
@@ -78,6 +105,14 @@ declare global {
       readAutosave(): Promise<Em3dAutosaveReadResult>;
       clearAutosave(projectId: string): Promise<{ ok: boolean }>;
       confirmUnsavedChanges(projectName: string): Promise<Em3dUnsavedDecision>;
+    };
+    kernel: {
+      /** 读取几何内核 wasm 二进制。 */
+      readWasmBinary(): Promise<Em3dWasmReadResult>;
+      /** 选择并读取 STEP 文件。 */
+      importStep(): Promise<Em3dStepImportResult>;
+      /** 保存 STEP 文件。 */
+      exportStep(content: string, defaultName: string): Promise<Em3dStepExportResult>;
     };
   }
 

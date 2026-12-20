@@ -3,12 +3,11 @@
 面向初学者、学生与工程学习者的轻量级三维 CAD/CAE 建模软件。
 项目按阶段推进：先完成可验证的三维建模 MVP，再逐步引入参数化 CAD 与 CAE。
 
-> 当前版本：**v0.7.0 — 阶段 7：工程属性与材料**。
-> 本阶段建立了基础工程数据计算：内置 14 种材料的材料库（每种都带单位、
-> 数据来源与适用范围）、材料分配（可撤销 / 可重做），以及体积、表面积、
-> 质量与重心的计算与显示。
-> 结果区分「参数化解析计算」与「三角网格实测」两类，界面明确标注，
-> 不把三角网格结果当作精确 B-rep 结果。
+> 当前版本：**v0.8.0 — 阶段 8：参数化 CAD 几何内核**。
+> 本阶段引入真实几何内核 OpenCascade.js（懒加载 wasm）：二维草图（直线/圆/矩形 +
+> 12 种约束的数值求解）、拉伸与旋转特征、布尔并/差/交、精确 B-rep 体积与表面积，
+> 以及 STEP 导入导出。工程文件 schema 升级到 1.1，旧工程自动迁移。
+> 基础几何体的工程属性仍是参数化解析计算，特征/实体给出精确 B-rep 结果并区分标注。
 
 ## 技术栈
 
@@ -18,12 +17,13 @@
 | UI       | React 19 + TypeScript 5.9  | 菜单栏、工具栏、模型树、视口、属性面板、状态栏 |
 | 构建     | Vite 8                     | 渲染进程开发服务器与生产构建                   |
 | 三维显示 | Three.js 0.187             | 场景、相机、灯光、网格、坐标轴、轨道控制器     |
+| 几何内核 | OpenCascade.js 1.1.1       | 精确 B-rep、布尔运算、STEP 交换（懒加载 wasm） |
 | 状态管理 | Zustand 5                  | 界面状态、文档状态与工程状态分离               |
 | 图标     | Lucide React               | 统一图标规范                                   |
 | 测试     | Vitest 5 + Testing Library | 单元测试与组件测试                             |
 | 质量     | ESLint 10 + Prettier 3     | 代码检查与格式化                               |
 
-尚未引入（对应后续阶段）：OpenCascade.js（阶段 8）、Gmsh（阶段 9）、CalculiX（阶段 10）。
+尚未引入（对应后续阶段）：Gmsh（阶段 9）、CalculiX（阶段 10）。
 
 ## 环境要求
 
@@ -63,6 +63,7 @@ npm start            # 生产构建后启动桌面应用
 | `npm run capture:project`   | 构建并执行工程持久化实机验证（保存 + 重开 + 报告）  |
 | `npm run capture:history`   | 构建并执行撤销重做实机验证（撤销 + 重做 + 报告）    |
 | `npm run capture:materials` | 构建并执行工程属性实机验证（材料 + 质量 + 报告）    |
+| `npm run capture:cad`       | 构建并执行 CAD 实机验证（草图 + 拉伸 + STEP + 报告） |
 
 ## 目录结构
 
@@ -75,9 +76,10 @@ EasyModel3D/
 ├── src/
 │   ├── main/                  # 渲染进程入口（App、main.tsx）
 │   ├── components/            # 界面组件（MenuBar/Toolbar/ModelTree/Viewport/...）
-│   ├── core/                  # 领域类型、建模领域逻辑、单位换算、材料、几何属性、历史命令系统、工程文件格式与命令注册表
+│   ├── core/                  # 领域类型、建模领域逻辑、单位换算、材料、几何属性、草图与求解器、CAD 特征、历史命令系统、工程文件格式与命令注册表
 │   ├── engines/renderer/      # Three.js 渲染引擎（场景、相机、控制、拾取、模型图层、资源释放）
 │   ├── engines/geometry/      # 显示用几何体构建与网格实测（Three.js 适配层）
+│   ├── engines/kernel/        # 几何内核适配层（GeometryKernelAdapter 与 OpenCascade.js 实现）
 │   ├── modules/viewport/      # 视口应用服务
 │   ├── modules/modeling/      # 建模应用服务
 │   ├── modules/selection/     # 选择与编辑应用服务
@@ -85,6 +87,7 @@ EasyModel3D/
 │   ├── modules/project/       # 工程持久化应用服务
 │   ├── modules/materials/     # 材料应用服务
 │   ├── modules/properties/    # 工程属性汇总应用服务
+│   ├── modules/cad/           # CAD 应用服务（草图 / 特征 / 布尔 / STEP 入口、形状求值、内核状态）
 │   ├── stores/                # Zustand 状态（界面状态、文档状态、工程状态）
 │   ├── styles/                # 设计 token 与全局样式
 │   └── types/                 # 渲染进程类型声明

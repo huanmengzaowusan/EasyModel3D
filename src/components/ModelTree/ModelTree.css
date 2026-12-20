@@ -114,3 +114,20 @@
 .em-tree__visibility[aria-pressed='false'] {
   color: var(--em-color-text-faint);
 }
+
+/* 阶段 8：模型树中的次选标记与依赖提示。 */
+.em-tree__badge {
+  padding: 0 5px;
+  border: 1px solid var(--em-color-accent-border);
+  border-radius: var(--em-radius-pill);
+  background: var(--em-color-accent-soft);
+  color: var(--em-color-text);
+  font-size: 10px;
+  line-height: 14px;
+}
+
+.em-tree__dependency {
+  margin: 0 0 2px 22px;
+  color: var(--em-color-text-faint);
+  font-size: var(--em-font-size-xs);
+}

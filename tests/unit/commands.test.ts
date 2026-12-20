@@ -39,11 +39,28 @@ describe('命令注册表', () => {
   });
 
   it('未实现的命令不可用，已实现的命令可用', () => {
-    expect(isCommandEnabled('model.sketch')).toBe(false);
+    expect(isCommandEnabled('analysis.mesh')).toBe(false);
     expect(isCommandEnabled('analysis.solve')).toBe(false);
     expect(isCommandEnabled('edit.undo')).toBe(true);
     expect(isCommandEnabled('view.toggleTree')).toBe(true);
     expect(isCommandEnabled('help.about')).toBe(true);
+  });
+
+  it('阶段 8 的参数化建模命令已实现', () => {
+    for (const id of [
+      'model.sketch',
+      'model.editSketch',
+      'model.extrude',
+      'model.revolve',
+      'model.cut',
+      'model.booleanUnion',
+      'model.booleanIntersection',
+      'file.importStep',
+      'file.exportStep',
+    ] as const) {
+      expect(isCommandEnabled(id)).toBe(true);
+      expect(getCommand(id).phase).toBe('阶段 8');
+    }
   });
 
   it('阶段 6 的撤销与重做命令已实现', () => {

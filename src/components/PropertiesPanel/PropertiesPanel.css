@@ -207,3 +207,27 @@
 .em-properties__danger:hover {
   background: rgba(242, 85, 90, 0.12);
 }
+
+/* 阶段 8：内核加载与草图编辑入口按钮。 */
+.em-properties__action {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--em-space-1);
+  align-self: flex-start;
+  padding: 4px var(--em-space-3);
+  border: 1px solid var(--em-color-border);
+  border-radius: var(--em-radius-sm);
+  background: transparent;
+  color: var(--em-color-text);
+  font-size: var(--em-font-size-xs);
+  cursor: pointer;
+}
+
+.em-properties__action:hover:not(:disabled) {
+  background: var(--em-color-hover-bg);
+}
+
+.em-properties__action:disabled {
+  color: var(--em-color-text-faint);
+  cursor: default;
+}

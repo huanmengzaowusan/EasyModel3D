@@ -2,6 +2,92 @@
 
 本文件记录 EasyModel 3D 的显著变更，格式参考 Keep a Changelog。
 
+## [0.8.0] — 阶段 8：参数化 CAD 几何内核
+
+### 新增
+
+- 计算引擎层 `src/engines/kernel/`：真实几何内核接入。
+  - `GeometryKernelAdapter`：内核对外唯一入口，懒加载单例，并发加载共享，
+    失败不自动重试；未就绪时所有操作返回 `NOT_READY`，不静默失败。
+  - `occt/occtAdapter.ts`：唯一直接接触 OpenCascade.js 绑定的文件，
+    实现基础体（长方体/球/圆柱/圆锥）、布尔并/差/交、拉伸（含内轮廓孔）、
+    旋转、精确体积/表面积测量（`BRepGProp`）、B-rep 网格离散、
+    STEP 导入导出与多实体拆分。
+  - `occt/occtLoader.ts` 与 `occt/bootstrap.*`：wasm 二进制按环境获取
+    （桌面经 `cad:read-wasm` IPC、浏览器预览 fetch 回退、测试直读 node_modules）。
+  - 内核信息：OpenCascade 7.4.0 / opencascade.js 1.1.1 / LGPL-2.1-only。
+- 核心层 `src/core/sketch/`：草图数据模型（直线/圆/矩形，12 种约束），
+  自研 Levenberg–Marquardt 数值求解器（纯 TypeScript，无第三方依赖），
+  画布映射纯函数与轮廓提取（外轮廓 + 内孔识别，供拉伸使用）。
+- 核心层 `src/core/cad/`：特征与实体类型（`FeatureDefinition` extrude/revolve、
+  `SolidSource` boolean/imported）、特征参数规格与校验、
+  对象签名与依赖查询（FNV-1a 哈希，循环依赖保护）。
+- 应用服务 `src/modules/cad/`：`kernelService`（内核状态门面）、
+  `shapeService`（形状求值 + 求值签名三级缓存：形状/几何/测量）、
+  `cadService`（界面唯一入口，全部走可撤销命令；特征创建失败不留空对象）。
+- 计算引擎层 `src/engines/geometry/`：`brepMesh.ts`（内核网格 → Three.js 几何体）、
+  `sketchGeometry.ts`（草图线框几何体）。
+- 界面：草图编辑器（`SketchEditor`：选择/直线/矩形/圆四工具、约束添加、
+  求解与保存）、特征对话框（`FeatureDialog`：拉伸距离/旋转角度与旋转轴）、
+  属性面板内核区块（`KernelProperties`：精确体积与表面积）、
+  状态栏内核状态指示（未加载/加载中/就绪/加载失败）。
+- 模型树按「实体 / 草图 / 特征 / 网格」分组，并显示依赖文案
+  （特征 → 基于哪张草图；布尔实体 → 表达式；STEP 导入 → 文件名；
+  草图 → 依赖它的特征数量）；双击草图节点直接进入编辑器。
+- 主进程 `electron/ipc/cad.ts`：`cad:read-wasm`、`cad:import-step`、
+  `cad:export-step` 三个受控 IPC 通道（文件对话框 + 原子写入）。
+- 菜单与工具栏：「建模」新增草图/编辑草图/拉伸/旋转/布尔并集/差集/交集，
+  「文件」新增 STEP 导入/导出，全部转为已实现。
+- 脚本 `scripts/verify-cad.cjs`：Electron 离屏实机验证脚本，
+  完成「草图 → 拉伸 → 内核就绪 → 精确体积 → STEP 导出 → STEP 导入」闭环。
+- 文档：新增 ADR-0010（OpenCascade 几何内核集成），
+  更新 README、CHANGELOG 与架构、需求、API、数据格式、测试计划、AI 协作约定。
+
+### 变更
+
+- 工程文档 schema 从 1.0 升级到 1.1：新增 `sketch`、`feature`、`solid`
+  三类对象（含 `SketchData`/`FeatureDefinition`/`SolidSource` 载荷），
+  旧工程经 `migrations.ts` 自动迁移；`mesh` 类型为阶段 9 预留。
+- `ModelLayer` 支持三类显示内容：基础几何体（阶段 3 参数化网格）、
+  特征/实体（经 `DisplayGeometryProvider` 注入内核 B-rep 网格）、
+  草图（二维线框，不参与拾取）；内核未就绪时保留旧网格只同步显隐与变换。
+- 新增依赖 `opencascade.js@1.1.1`（wasm 约 65 MB，懒加载不影响启动速度）。
+- 版本号升级到 0.8.0，新增 `npm run capture:cad` 实机验证入口。
+
+### 修复
+
+- 接力修复上一轮遗留的 4 个失败测试：包围盒期望值（矩形宽 20 时 maxX 应为 20）、
+  半径约束拒绝用例参数、草图编辑器两处 `getByText` 与工具按钮文本歧义
+  （改用 `sketch-entity-*` testid 前缀匹配）。
+
+### 测试
+
+- 新增 8 个测试文件、99 个用例：`occtKernel.test.ts`（21 例，加载真实 wasm
+  以解析基准验证全部内核操作与 STEP 往返）、`sketchSolver.test.ts`（24 例，
+  12 种约束）、`cadService.test.ts`（19 例）、`sketchView.test.ts`（10 例）、
+  `SketchEditor.test.tsx`（6 例）、`shapeService.test.ts`（7 例）、
+  `cadSignature.test.ts`（6 例）、`cadParameters.test.ts`（6 例）；
+  另有既有用例随 schema 1.1 更新。
+- 全量：54 个测试文件、410 个用例全部通过；lint、typecheck、build 全部通过。
+- 实机验证：真实 Electron 进程完成闭环——内核加载至「就绪」、
+  草图绘制并保存、拉伸 20 mm 后模型树出现特征且依赖文案正确、
+  属性面板给出精确 B-rep 体积、STEP 导出文件含 `ISO-10303-21` 头、
+  STEP 导入恢复实体对象，`consoleErrors` 为空。
+
+### 已知限制
+
+- 基础几何体（长方体/球/圆柱/圆锥）仍走阶段 3 的参数化网格与解析公式，
+  其工程属性仍是解析计算结果；内核 `createPrimitive` 为后续统一预留。
+- 多实体 STEP 文件导入时每个对象复制完整 STEP 文本（按 `solidIndex` 区分），
+  工程文件体积会相应增大；待后续阶段改为共享存储。
+- 浏览器预览模式下内核经 fetch 回退加载（一次性下载约 65 MB），
+  STEP 导入/导出依赖主进程文件对话框，仅桌面端可用。
+- 草图矩形仅左下角点可参与约束（宽高由求解变量导出）；草图约束求解器
+  对过约束情形可能不收敛，界面给出「未收敛」提示而非静默失败。
+- 特征只支持单轮廓拉伸与旋转（extrude/revolve），抽壳、扫掠、放样未实现。
+- 内核首次使用时有一次加载等待（65 MB wasm）；加载失败后提示明确错误，
+  网格模式下基础建模不受影响。
+
 ## [0.7.0] — 阶段 7：工程属性与材料
 
 ### 新增

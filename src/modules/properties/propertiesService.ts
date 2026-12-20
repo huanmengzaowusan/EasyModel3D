@@ -15,6 +15,7 @@ import {
   type Vec3,
 } from '../../core/types/document';
 import { createPrimitiveGeometry } from '../../engines/geometry/primitiveGeometry';
+import type { KernelMeasurements } from '../../engines/kernel/types';
 import { measureGeometry, type MeshMeasurement } from '../../engines/geometry/meshMeasurement';
 import { materialService } from '../materials/materialService';
 
@@ -158,8 +159,17 @@ export const propertiesService = {
     };
   },
 
-  /** 汇总工程的整体属性。 */
-  getProjectSummary(objects: ModelObject[]): ProjectEngineeringSummary {
+  /**
+   * 汇总工程的整体属性。
+   *
+   * 精确几何量优先使用几何内核的测量结果（特征与实体），
+   * 基础几何体仍使用阶段 7 的解析值；
+   * 草图等没有体积的对象不参与统计。
+   */
+  getProjectSummary(
+    objects: ModelObject[],
+    kernelMeasurements: Map<string, KernelMeasurements> = new Map(),
+  ): ProjectEngineeringSummary {
     let totalVolume = 0;
     let totalSurfaceArea = 0;
     let objectsWithoutSurfaceArea = 0;
@@ -171,25 +181,31 @@ export const propertiesService = {
 
     for (const object of objects) {
       const properties = propertiesService.getObjectProperties(object);
-      if (!properties) {
+      const kernel = kernelMeasurements.get(object.id);
+      const hasGeometry = properties !== null || kernel !== undefined;
+      if (!hasGeometry) {
         continue;
       }
-      totalVolume += properties.volume;
-      if (properties.surfaceArea === null) {
+
+      const volume = kernel ? kernel.volume : (properties?.volume ?? 0);
+      const surfaceArea = kernel ? kernel.surfaceArea : (properties?.surfaceArea ?? null);
+      totalVolume += volume;
+      if (surfaceArea === null) {
         objectsWithoutSurfaceArea += 1;
       } else {
-        totalSurfaceArea += properties.surfaceArea;
+        totalSurfaceArea += surfaceArea;
       }
 
-      if (properties.material) {
+      const material = materialService.get(object.materialId);
+      if (material) {
         objectsWithMaterial += 1;
-        totalMass += properties.mass ?? 0;
-        const usage = materialUsage.get(properties.material.id);
+        totalMass += computeMass(volume, material.properties.density);
+        const usage = materialUsage.get(material.id);
         if (usage) {
           usage.count += 1;
         } else {
-          materialUsage.set(properties.material.id, {
-            material: properties.material,
+          materialUsage.set(material.id, {
+            material,
             count: 1,
           });
         }

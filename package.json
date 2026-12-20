@@ -1,6 +1,6 @@
 {
   "name": "easymodel3d",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "private": true,
   "type": "module",
   "description": "EasyModel 3D - 面向初学者的轻量级三维 CAD/CAE 建模软件",
@@ -35,6 +35,7 @@
   },
   "dependencies": {
     "lucide-react": "^1.94.0",
+    "opencascade.js": "^1.1.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "three": "^0.187.0",

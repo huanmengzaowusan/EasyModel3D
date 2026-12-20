@@ -4,6 +4,7 @@ import {
   ChevronDown,
   ChevronRight,
   Circle,
+  Combine,
   Cylinder,
   Eye,
   EyeOff,
@@ -14,10 +15,15 @@ import {
   Triangle,
   type LucideIcon,
 } from 'lucide-react';
+import { listDependents } from '../../core/cad/signature';
+import { BOOLEAN_OPERATION_LABELS } from '../../core/cad/types';
 import {
   MODEL_TREE_GROUPS,
   groupObjectsByKind,
+  isFeatureObject,
   isPrimitiveObject,
+  isSketchObject,
+  isSolidObject,
   type ModelObject,
   type PrimitiveType,
 } from '../../core/types/document';
@@ -44,14 +50,26 @@ function objectIcon(object: ModelObject): LucideIcon {
   if (isPrimitiveObject(object)) {
     return PRIMITIVE_ICONS[object.primitiveType];
   }
-  return Box;
+  if (isSketchObject(object)) {
+    return Pencil;
+  }
+  if (isFeatureObject(object)) {
+    return Layers;
+  }
+  if (isSolidObject(object)) {
+    return Combine;
+  }
+  return Grid3x3;
 }
 
 export function ModelTree() {
   const document = useDocumentStore((state) => state.document);
   const selectedObjectId = useDocumentStore((state) => state.selectedObjectId);
+  const secondarySelectedObjectId = useDocumentStore((state) => state.secondarySelectedObjectId);
   const selectObject = useDocumentStore((state) => state.selectObject);
+  const selectSecondaryObject = useDocumentStore((state) => state.selectSecondaryObject);
   const setStatusMessage = useUiStore((state) => state.setStatusMessage);
+  const openSketchEditor = useUiStore((state) => state.openSketchEditor);
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
 
   const grouped = useMemo(() => groupObjectsByKind(document.objects), [document.objects]);
@@ -66,6 +84,52 @@ export function ModelTree() {
     if (!result.ok) {
       setStatusMessage(result.errors.join('；'), 'warning');
     }
+  };
+
+  /**
+   * 选择对象。
+   *
+   * 按住 Ctrl（或 Command）点击表示追加第二个选择对象，
+   * 布尔运算需要同时选中两个对象。
+   */
+  const handleSelect = (event: React.MouseEvent, objectId: string) => {
+    if (event.ctrlKey || event.metaKey) {
+      selectSecondaryObject(objectId);
+      return;
+    }
+    selectObject(objectId);
+  };
+
+  /** 双击草图打开二维编辑器。 */
+  const handleOpenSketch = (object: ModelObject) => {
+    if (!isSketchObject(object)) {
+      return;
+    }
+    openSketchEditor(object.id);
+  };
+
+  /** 依赖关系提示：特征依赖草图，实体依赖布尔来源或 STEP 文件。 */
+  const dependencyText = (object: ModelObject): string | null => {
+    if (isFeatureObject(object)) {
+      const sketch = document.objects.find((item) => item.id === object.feature.sketchId);
+      return sketch ? `基于「${sketch.name}」` : '依赖的草图已删除';
+    }
+    if (isSolidObject(object)) {
+      const source = object.solid;
+      if (source.type === 'boolean') {
+        const first = document.objects.find((item) => item.id === source.firstObjectId);
+        const second = document.objects.find((item) => item.id === source.secondObjectId);
+        return `${first?.name ?? '已删除'} ${BOOLEAN_OPERATION_LABELS[source.operation]} ${
+          second?.name ?? '已删除'
+        }`;
+      }
+      return `STEP 导入：${source.fileName}`;
+    }
+    if (isSketchObject(object)) {
+      const count = listDependents(object.id, document.objects).length;
+      return count > 0 ? `${count} 个特征依赖此草图` : null;
+    }
+    return null;
   };
 
   return (
@@ -109,6 +173,7 @@ export function ModelTree() {
                         ) : (
                           objects.map((object) => {
                             const Icon = objectIcon(object);
+                            const dependency = dependencyText(object);
                             return (
                               <li
                                 key={object.id}
@@ -124,10 +189,25 @@ export function ModelTree() {
                                         ? ' em-tree__node--selected'
                                         : '')
                                     }
-                                    onClick={() => selectObject(object.id)}
+                                    title={
+                                      isSketchObject(object)
+                                        ? '双击打开草图编辑器；按住 Ctrl 点击可作为布尔运算的第二个对象'
+                                        : '按住 Ctrl 点击可作为布尔运算的第二个对象'
+                                    }
+                                    data-testid={'model-tree-item-' + object.id}
+                                    onClick={(event) => handleSelect(event, object.id)}
+                                    onDoubleClick={() => handleOpenSketch(object)}
                                   >
                                     <Icon size={13} className="em-tree__icon" />
                                     <span className="em-tree__label">{object.name}</span>
+                                    {object.id === secondarySelectedObjectId ? (
+                                      <span
+                                        className="em-tree__badge"
+                                        data-testid={'model-tree-secondary-' + object.id}
+                                      >
+                                        次选
+                                      </span>
+                                    ) : null}
                                   </button>
                                   <button
                                     type="button"
@@ -141,6 +221,9 @@ export function ModelTree() {
                                     {object.visible ? <Eye size={13} /> : <EyeOff size={13} />}
                                   </button>
                                 </div>
+                                {dependency ? (
+                                  <p className="em-tree__dependency">{dependency}</p>
+                                ) : null}
                               </li>
                             );
                           })

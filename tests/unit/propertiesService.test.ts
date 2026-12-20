@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createEmptySketch } from '../../src/core/sketch/types';
 import { propertiesService } from '../../src/modules/properties/propertiesService';
 import type { ModelObject, PrimitiveParameters } from '../../src/core/types/document';
 
@@ -100,6 +101,7 @@ describe('工程属性服务', () => {
       id: 'body-3',
       name: '草图 1',
       kind: 'sketch',
+      sketch: createEmptySketch(),
       parameters: {},
       transform: { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
       materialId: null,

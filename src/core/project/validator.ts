@@ -6,10 +6,12 @@
  * 本模块为纯函数，不依赖 Electron、React 与状态层，可独立单测。
  */
 
+import type { BooleanOperation, FeatureType } from '../cad/types';
 import { getPrimitiveSpec } from '../modeling/primitiveSpecs';
 import { findBuiltInMaterial } from '../materials/library';
 import { validateMaterial } from '../materials/validator';
 import type { MaterialSnapshot } from '../materials/types';
+import type { SketchPlane } from '../sketch/types';
 import {
   MODEL_TREE_GROUPS,
   type LengthUnit,
@@ -30,6 +32,18 @@ const MASS_UNITS: MassUnit[] = ['kg', 'g', 't'];
 const PRIMITIVE_TYPES: PrimitiveType[] = ['box', 'sphere', 'cylinder', 'cone'];
 
 const KNOWN_KINDS: ModelObjectKind[] = MODEL_TREE_GROUPS.flatMap((group) => group.kinds);
+
+/** 草图所在平面。 */
+const SKETCH_PLANES: SketchPlane[] = ['xy', 'xz', 'yz'];
+
+/** 草图几何实体类型。 */
+const SKETCH_ENTITY_KINDS = ['line', 'circle', 'rectangle'];
+
+/** 特征类型。 */
+const FEATURE_TYPES: FeatureType[] = ['extrude', 'revolve'];
+
+/** 布尔运算类型。 */
+const BOOLEAN_OPERATIONS: BooleanOperation[] = ['union', 'difference', 'intersection'];
 
 /** 判断是否为普通对象（排除 null 与数组）。 */
 export function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -89,6 +103,185 @@ function validatePrimitiveParameters(
   }
 }
 
+/** 校验草图平面坐标。 */
+function validateSketchPoint(value: unknown, label: string, errors: string[]): void {
+  if (!isPlainObject(value)) {
+    errors.push(`${label} 必须是包含 x / y 的对象`);
+    return;
+  }
+  for (const key of ['x', 'y']) {
+    const item = value[key];
+    if (typeof item !== 'number' || !Number.isFinite(item)) {
+      errors.push(`${label}.${key} 必须是有限数字`);
+    }
+  }
+}
+
+/** 校验单个草图实体。 */
+function validateSketchEntity(value: unknown, label: string, errors: string[]): void {
+  if (!isPlainObject(value)) {
+    errors.push(`${label}：草图实体必须是对象`);
+    return;
+  }
+  const kind = value['kind'];
+  if (typeof kind !== 'string' || !SKETCH_ENTITY_KINDS.includes(kind)) {
+    errors.push(`${label}：kind 必须是 ${SKETCH_ENTITY_KINDS.join(' / ')} 之一`);
+    return;
+  }
+  if (typeof value['id'] !== 'string' || value['id'].trim() === '') {
+    errors.push(`${label}：id 必须是非空字符串`);
+  }
+  switch (kind) {
+    case 'line':
+      validateSketchPoint(value['start'], `${label}.start`, errors);
+      validateSketchPoint(value['end'], `${label}.end`, errors);
+      break;
+    case 'circle': {
+      validateSketchPoint(value['center'], `${label}.center`, errors);
+      const radius = value['radius'];
+      if (typeof radius !== 'number' || !Number.isFinite(radius) || radius <= 0) {
+        errors.push(`${label}：radius 必须是大于 0 的有限数字`);
+      }
+      break;
+    }
+    case 'rectangle': {
+      validateSketchPoint(value['corner'], `${label}.corner`, errors);
+      for (const key of ['width', 'height']) {
+        const size = value[key];
+        if (typeof size !== 'number' || !Number.isFinite(size) || size <= 0) {
+          errors.push(`${label}：${key} 必须是大于 0 的有限数字`);
+        }
+      }
+      break;
+    }
+  }
+}
+
+/** 校验草图数据（几何实体与约束）。 */
+function validateSketchData(value: unknown, label: string, errors: string[]): void {
+  if (!isPlainObject(value)) {
+    errors.push(`${label}：sketch 必须是对象`);
+    return;
+  }
+  const plane = value['plane'];
+  if (typeof plane !== 'string' || !SKETCH_PLANES.includes(plane as SketchPlane)) {
+    errors.push(`${label}：sketch.plane 必须是 ${SKETCH_PLANES.join(' / ')} 之一`);
+  }
+  const entities = value['entities'];
+  if (!Array.isArray(entities)) {
+    errors.push(`${label}：sketch.entities 必须是数组`);
+  } else {
+    entities.forEach((entity, index) =>
+      validateSketchEntity(entity, `${label}.entities[${index}]`, errors),
+    );
+  }
+  const constraints = value['constraints'];
+  if (!Array.isArray(constraints)) {
+    errors.push(`${label}：sketch.constraints 必须是数组`);
+  } else {
+    constraints.forEach((constraint, index) => {
+      const constraintLabel = `${label}.constraints[${index}]`;
+      if (!isPlainObject(constraint)) {
+        errors.push(`${constraintLabel}：约束必须是对象`);
+        return;
+      }
+      if (typeof constraint['kind'] !== 'string' || constraint['kind'].trim() === '') {
+        errors.push(`${constraintLabel}：kind 必须是非空字符串`);
+      }
+      if (!Array.isArray(constraint['entities'])) {
+        errors.push(`${constraintLabel}：entities 必须是数组`);
+      }
+    });
+  }
+}
+
+/** 校验特征定义（类型与依赖的草图）。 */
+function validateFeatureDefinition(value: unknown, label: string, errors: string[]): void {
+  if (!isPlainObject(value)) {
+    errors.push(`${label}：feature 必须是对象`);
+    return;
+  }
+  const type = value['type'];
+  if (typeof type !== 'string' || !FEATURE_TYPES.includes(type as FeatureType)) {
+    errors.push(`${label}：feature.type 必须是 ${FEATURE_TYPES.join(' / ')} 之一`);
+  }
+  const sketchId = value['sketchId'];
+  if (typeof sketchId !== 'string' || sketchId.trim() === '') {
+    errors.push(`${label}：feature.sketchId 必须是非空字符串`);
+  }
+  const axis = value['axis'];
+  if (axis !== undefined) {
+    if (!isPlainObject(axis)) {
+      errors.push(`${label}：feature.axis 必须是对象`);
+      return;
+    }
+    for (const key of ['point', 'direction'] as const) {
+      const vector = axis[key];
+      if (!Array.isArray(vector) || vector.length !== 3) {
+        errors.push(`${label}：feature.axis.${key} 必须是长度为 3 的数组`);
+        continue;
+      }
+      vector.forEach((item, index) => {
+        if (typeof item !== 'number' || !Number.isFinite(item)) {
+          errors.push(`${label}：feature.axis.${key}[${index}] 必须是有限数字`);
+        }
+      });
+    }
+    const direction = axis['direction'];
+    if (
+      Array.isArray(direction) &&
+      direction.every((item) => typeof item === 'number' && Number.isFinite(item)) &&
+      Math.hypot(direction[0], direction[1], direction[2]) === 0
+    ) {
+      errors.push(`${label}：feature.axis.direction 不能是零向量`);
+    }
+  }
+}
+
+/** 校验实体来源（布尔运算或 STEP 导入）。 */
+function validateSolidSource(value: unknown, label: string, errors: string[]): void {
+  if (!isPlainObject(value)) {
+    errors.push(`${label}：solid 必须是对象`);
+    return;
+  }
+  const type = value['type'];
+  if (type === 'boolean') {
+    const operation = value['operation'];
+    if (
+      typeof operation !== 'string' ||
+      !BOOLEAN_OPERATIONS.includes(operation as BooleanOperation)
+    ) {
+      errors.push(`${label}：solid.operation 必须是 ${BOOLEAN_OPERATIONS.join(' / ')} 之一`);
+    }
+    for (const key of ['firstObjectId', 'secondObjectId']) {
+      const id = value[key];
+      if (typeof id !== 'string' || id.trim() === '') {
+        errors.push(`${label}：solid.${key} 必须是非空字符串`);
+      }
+    }
+    return;
+  }
+  if (type === 'imported') {
+    const step = value['step'];
+    if (typeof step !== 'string' || step.trim() === '') {
+      errors.push(`${label}：solid.step 必须是非空字符串`);
+    }
+    const fileName = value['fileName'];
+    if (fileName !== undefined && (typeof fileName !== 'string' || fileName.trim() === '')) {
+      errors.push(`${label}：solid.fileName 必须是非空字符串`);
+    }
+    const solidIndex = value['solidIndex'];
+    if (
+      solidIndex !== undefined &&
+      (typeof solidIndex !== 'number' || !Number.isInteger(solidIndex) || solidIndex < 0)
+    ) {
+      errors.push(`${label}：solid.solidIndex 必须是大于等于 0 的整数`);
+    }
+    return;
+  }
+  errors.push(`${label}：solid.type 必须是 boolean / imported 之一`);
+}
+
 function validateObject(
   value: unknown,
   index: number,
@@ -146,6 +339,20 @@ function validateObject(
         errors,
       );
     }
+    return;
+  }
+
+  // 阶段 8：草图 / 特征 / 实体。
+  if (kind === 'sketch') {
+    validateSketchData(value['sketch'], label, errors);
+    return;
+  }
+  if (kind === 'feature') {
+    validateFeatureDefinition(value['feature'], label, errors);
+    return;
+  }
+  if (kind === 'solid') {
+    validateSolidSource(value['solid'], label, errors);
   }
 }
 
@@ -237,6 +444,43 @@ export function validateProjectFile(value: unknown): ValidationResult {
           snapshotIds.add(material.id);
         }
       });
+    }
+  }
+
+  // 阶段 8：特征与实体引用的来源对象必须存在，否则无法重新求值。
+  if (Array.isArray(objects)) {
+    const objectIds = new Set<string>();
+    for (const object of objects) {
+      if (isPlainObject(object) && typeof object['id'] === 'string') {
+        objectIds.add(object['id']);
+      }
+    }
+    for (const object of objects) {
+      if (!isPlainObject(object)) {
+        continue;
+      }
+      const label = `对象「${String(object['name'] ?? object['id'])}」`;
+      if (object['kind'] === 'feature') {
+        const feature = object['feature'];
+        if (
+          isPlainObject(feature) &&
+          typeof feature['sketchId'] === 'string' &&
+          !objectIds.has(feature['sketchId'])
+        ) {
+          warnings.push(`${label}引用的草图「${feature['sketchId']}」不存在，特征无法重新求值`);
+        }
+      }
+      if (object['kind'] === 'solid') {
+        const solid = object['solid'];
+        if (isPlainObject(solid) && solid['type'] === 'boolean') {
+          for (const key of ['firstObjectId', 'secondObjectId']) {
+            const id = solid[key];
+            if (typeof id === 'string' && !objectIds.has(id)) {
+              warnings.push(`${label}的布尔来源对象「${id}」不存在，实体无法重新求值`);
+            }
+          }
+        }
+      }
     }
   }
 

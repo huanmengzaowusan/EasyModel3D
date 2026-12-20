@@ -16,8 +16,9 @@ import {
   type RendererFactory,
   type ViewportStats,
 } from '../../engines/renderer';
-import type { Transform3D } from '../../core/types/document';
+import type { ModelObject, Transform3D } from '../../core/types/document';
 import type { TransformMode } from '../../core/types/viewport';
+import { shapeService } from '../../modules/cad/shapeService';
 import { selectionService } from '../../modules/selection/selectionService';
 import { viewportController } from '../../modules/viewport/viewportController';
 import { useDocumentStore } from '../../stores/documentStore';
@@ -63,6 +64,17 @@ export function Viewport({ createRenderer }: ViewportProps) {
   // 文档中的模型对象是视口显示内容的唯一来源。
   const objects = useDocumentStore((state) => state.document.objects);
   const selectedObjectId = useDocumentStore((state) => state.selectedObjectId);
+
+  /**
+   * 内核显示网格提供器：特征与实体的 B-rep 网格由形状服务给出。
+   *
+   * 渲染层不感知几何内核，网格的生成与缓存都在应用服务内完成；
+   * 拿不到网格时返回 null，视口会保留上一帧显示内容。
+   */
+  const meshProvider = useCallback(
+    (object: ModelObject, objects: ModelObject[]) => shapeService.getGeometry(object, objects),
+    [],
+  );
 
   const containerRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<ViewportEngine | null>(null);
@@ -121,6 +133,7 @@ export function Viewport({ createRenderer }: ViewportProps) {
         container,
         theme: themeRef.current,
         createRenderer,
+        meshProvider,
         onStats: (next) => {
           setStats(next);
           setCameraPosition(next.camera.position);
@@ -160,6 +173,7 @@ export function Viewport({ createRenderer }: ViewportProps) {
     };
   }, [
     createRenderer,
+    meshProvider,
     setCameraPosition,
     handlePick,
     handleTransformChange,
@@ -174,7 +188,22 @@ export function Viewport({ createRenderer }: ViewportProps) {
   // 文档变化时同步三维场景：新增、删除、参数与显隐都在这里生效。
   // 必须早于选中同步执行，保证选中时显示网格已经存在。
   useEffect(() => {
-    engineRef.current?.syncModel(objects);
+    const engine = engineRef.current;
+    if (!engine) {
+      return undefined;
+    }
+    engine.syncModel(objects);
+    // 内核网格是异步生成的（首次还要加载 wasm）：
+    // 准备完成后再次同步，特征与实体才会出现在视口中。
+    let cancelled = false;
+    void shapeService.prepareGeometries(objects).then(() => {
+      if (!cancelled) {
+        engine.syncModel(objects);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [objects]);
 
   // 选中状态同步到视口：高亮显示并挂载变换手柄。

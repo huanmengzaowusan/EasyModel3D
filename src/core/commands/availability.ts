@@ -11,6 +11,20 @@ export interface CommandAvailability {
   canUndo: boolean;
   /** 是否存在可重做的操作。 */
   canRedo: boolean;
+  /** 当前是否选中了对象。 */
+  hasSelection?: boolean;
+  /** 当前是否选中了草图对象。 */
+  hasSketchSelection?: boolean;
+}
+
+/**
+ * 判断运行状态标记是否构成限制。
+ *
+ * 上下文未提供该标记时不做限制，便于纯函数单测与其它调用方复用；
+ * 明确为 false 时才判定为不可用。
+ */
+function isBlocked(value: boolean | undefined): boolean {
+  return value === undefined ? false : !value;
 }
 
 /**
@@ -28,6 +42,15 @@ export function isCommandAvailable(id: CommandId, availability: CommandAvailabil
       return availability.canUndo;
     case 'edit.redo':
       return availability.canRedo;
+    case 'model.editSketch':
+    case 'model.extrude':
+    case 'model.revolve':
+      return !isBlocked(availability.hasSketchSelection);
+    case 'model.cut':
+    case 'model.booleanUnion':
+    case 'model.booleanIntersection':
+    case 'file.exportStep':
+      return !isBlocked(availability.hasSelection);
     default:
       return true;
   }
@@ -48,6 +71,15 @@ export function describeUnavailableReason(
       return availability.canUndo ? '' : '没有可撤销的操作';
     case 'edit.redo':
       return availability.canRedo ? '' : '没有可重做的操作';
+    case 'model.editSketch':
+    case 'model.extrude':
+    case 'model.revolve':
+      return availability.hasSketchSelection === false ? '请先选中一张草图' : '';
+    case 'model.cut':
+    case 'model.booleanUnion':
+    case 'model.booleanIntersection':
+    case 'file.exportStep':
+      return availability.hasSelection === false ? '请先选中对象' : '';
     default:
       return '';
   }

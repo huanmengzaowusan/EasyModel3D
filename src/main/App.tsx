@@ -1,13 +1,17 @@
 import { useCallback, useEffect } from 'react';
 import { AboutDialog } from '../components/common/AboutDialog';
+import { FeatureDialog } from '../components/common/FeatureDialog';
 import { MaterialLibraryDialog } from '../components/common/MaterialLibraryDialog';
 import { RecoveryDialog } from '../components/common/RecoveryDialog';
 import { ShortcutsDialog } from '../components/common/ShortcutsDialog';
 import { AppLayout } from '../components/Layout/AppLayout';
+import { SketchEditor } from '../components/SketchEditor/SketchEditor';
 import { MenuBar } from '../components/MenuBar/MenuBar';
 import { Toolbar } from '../components/Toolbar/Toolbar';
+import type { BooleanOperation } from '../core/cad/types';
 import type { CommandId } from '../core/commands/registry';
 import { useKeyboardShortcuts } from '../core/commands/useKeyboardShortcuts';
+import { cadService } from '../modules/cad/cadService';
 import { historyService } from '../modules/history/historyService';
 import { getPrimitiveSpec } from '../core/modeling/primitiveSpecs';
 import type { PrimitiveType } from '../core/types/document';
@@ -39,6 +43,10 @@ export function App() {
   const toggleTheme = useUiStore((state) => state.toggleTheme);
   const openDialog = useUiStore((state) => state.openDialog);
   const closeDialog = useUiStore((state) => state.closeDialog);
+  const openFeatureDialog = useUiStore((state) => state.openFeatureDialog);
+  const featureRequest = useUiStore((state) => state.featureRequest);
+  const openSketchEditor = useUiStore((state) => state.openSketchEditor);
+  const sketchEditorObjectId = useUiStore((state) => state.sketchEditorObjectId);
   const setStatusMessage = useUiStore((state) => state.setStatusMessage);
   const projectName = useDocumentStore((state) => state.document.name);
   const dirty = useDocumentStore((state) => state.dirty);
@@ -156,6 +164,96 @@ export function App() {
     }
     await getDesktopBridge()?.window.confirmClose();
   }, []);
+
+  /** 新建草图并打开草图编辑器。 */
+  const handleCreateSketch = useCallback(() => {
+    const result = cadService.createSketch();
+    if (!result.ok || !result.value) {
+      setStatusMessage('创建草图失败：' + result.errors.join('；'), 'warning');
+      return;
+    }
+    openSketchEditor(result.value.id);
+    setStatusMessage(`已创建草图：${result.value.name}`, 'success');
+  }, [openSketchEditor, setStatusMessage]);
+
+  /** 打开选中草图的编辑器。 */
+  const handleEditSketch = useCallback(() => {
+    const state = useDocumentStore.getState();
+    const target = state.document.objects.find((object) => object.id === state.selectedObjectId);
+    if (!target || target.kind !== 'sketch') {
+      setStatusMessage('请先选中一张草图', 'warning');
+      return;
+    }
+    openSketchEditor(target.id);
+  }, [openSketchEditor, setStatusMessage]);
+
+  /** 由草图创建拉伸 / 旋转特征：先打开参数对话框，确认后才生成。 */
+  const handleCreateFeature = useCallback(
+    (type: 'extrude' | 'revolve') => {
+      const state = useDocumentStore.getState();
+      const target = state.document.objects.find((object) => object.id === state.selectedObjectId);
+      if (!target || target.kind !== 'sketch') {
+        setStatusMessage('请先选中一张草图', 'warning');
+        return;
+      }
+      openFeatureDialog({ sketchId: target.id, type });
+    },
+    [openFeatureDialog, setStatusMessage],
+  );
+
+  /** 布尔运算：主选对象与 Ctrl 选中的第二个对象。 */
+  const handleBooleanOperation = useCallback(
+    async (operation: BooleanOperation) => {
+      const state = useDocumentStore.getState();
+      const firstId = state.selectedObjectId;
+      const secondId = state.secondarySelectedObjectId;
+      if (!firstId || !secondId) {
+        setStatusMessage(
+          '布尔运算需要两个对象：先选中主对象，再按住 Ctrl 选中第二个对象',
+          'warning',
+        );
+        return;
+      }
+      setStatusMessage('正在准备几何内核…', 'idle');
+      const result = await cadService.booleanOperation(operation, firstId, secondId);
+      if (!result.ok || !result.value) {
+        setStatusMessage(result.errors.join('；'), 'warning');
+        return;
+      }
+      setStatusMessage(result.message ?? '布尔运算完成', 'success');
+      viewportController.fitModel();
+    },
+    [setStatusMessage],
+  );
+
+  /** 导入 STEP 文件。 */
+  const handleImportStep = useCallback(async () => {
+    setStatusMessage('正在准备几何内核…', 'idle');
+    const result = await cadService.importStep();
+    if (!result.ok) {
+      setStatusMessage(result.errors.join('；'), 'warning');
+      return;
+    }
+    setStatusMessage(result.message ?? 'STEP 导入完成', 'success');
+    viewportController.fitModel();
+  }, [setStatusMessage]);
+
+  /** 导出选中对象为 STEP 文件。 */
+  const handleExportStep = useCallback(async () => {
+    const state = useDocumentStore.getState();
+    const target = state.document.objects.find((object) => object.id === state.selectedObjectId);
+    if (!target) {
+      setStatusMessage('请先选中要导出的对象', 'warning');
+      return;
+    }
+    setStatusMessage('正在准备几何内核…', 'idle');
+    const result = await cadService.exportStep(target.id);
+    if (!result.ok) {
+      setStatusMessage(result.errors.join('；'), 'warning');
+      return;
+    }
+    setStatusMessage(result.message ?? 'STEP 导出完成', 'success');
+  }, [setStatusMessage]);
 
   const runCommand = useCallback(
     (commandId: CommandId) => {
@@ -275,6 +373,33 @@ export function App() {
         case 'model.cone':
           runModelingCommand('cone');
           break;
+        case 'model.sketch':
+          handleCreateSketch();
+          break;
+        case 'model.editSketch':
+          handleEditSketch();
+          break;
+        case 'model.extrude':
+          handleCreateFeature('extrude');
+          break;
+        case 'model.revolve':
+          handleCreateFeature('revolve');
+          break;
+        case 'model.booleanUnion':
+          void handleBooleanOperation('union');
+          break;
+        case 'model.cut':
+          void handleBooleanOperation('difference');
+          break;
+        case 'model.booleanIntersection':
+          void handleBooleanOperation('intersection');
+          break;
+        case 'file.importStep':
+          void handleImportStep();
+          break;
+        case 'file.exportStep':
+          void handleExportStep();
+          break;
         case 'analysis.material':
           openDialog('materials');
           break;
@@ -289,7 +414,13 @@ export function App() {
       }
     },
     [
+      handleBooleanOperation,
       handleClearRecent,
+      handleCreateFeature,
+      handleCreateSketch,
+      handleEditSketch,
+      handleExportStep,
+      handleImportStep,
       handleNewProject,
       handleOpenProject,
       handleSaveProject,
@@ -357,6 +488,10 @@ export function App() {
       {activeDialog === 'shortcuts' ? <ShortcutsDialog onClose={closeDialog} /> : null}
       {activeDialog === 'recovery' ? <RecoveryDialog onClose={closeDialog} /> : null}
       {activeDialog === 'materials' ? <MaterialLibraryDialog onClose={closeDialog} /> : null}
+      {activeDialog === 'feature' && featureRequest ? (
+        <FeatureDialog request={featureRequest} onClose={closeDialog} />
+      ) : null}
+      {sketchEditorObjectId ? <SketchEditor /> : null}
     </div>
   );
 }

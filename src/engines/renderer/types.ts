@@ -1,5 +1,5 @@
-import type { Camera, Scene } from 'three';
-import type { Transform3D } from '../../core/types/document';
+import type { BufferGeometry, Camera, Scene } from 'three';
+import type { ModelObject, Transform3D } from '../../core/types/document';
 import type { TransformMode } from '../../core/types/viewport';
 
 export type { TransformMode };
@@ -24,6 +24,18 @@ export interface RendererSurface {
 /** 渲染表面工厂：默认创建真实的 WebGL 渲染器，测试可替换为替身。 */
 export type RendererFactory = (container: HTMLElement) => RendererSurface;
 
+/**
+ * 显示几何提供器。
+ *
+ * 渲染层不直接依赖业务服务：特征与实体的 B-rep 显示网格由应用层
+ * 通过本回调注入，渲染层只负责把拿到的几何体挂到场景里。
+ * 返回 null 表示该对象暂时没有可显示的几何数据（例如内核尚未就绪）。
+ */
+export type DisplayGeometryProvider = (
+  object: ModelObject,
+  objects: ModelObject[],
+) => BufferGeometry | null;
+
 /** 相机姿态快照，用于界面显示真实相机状态。 */
 export interface CameraInfo {
   position: [number, number, number];
@@ -45,6 +57,8 @@ export interface ViewportEngineOptions {
   theme?: ViewportThemeName;
   /** 注入渲染表面工厂，测试用替身替换真实 WebGL。 */
   createRenderer?: RendererFactory;
+  /** 显示几何提供器：返回特征 / 实体的 B-rep 显示网格（局部坐标）。 */
+  meshProvider?: DisplayGeometryProvider;
   /** 统计回调，约每 500ms 触发一次。 */
   onStats?: (stats: ViewportStats) => void;
   /** 初始化失败回调（WebGL 不可用等）。 */

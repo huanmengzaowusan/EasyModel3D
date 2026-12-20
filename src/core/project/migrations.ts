@@ -10,7 +10,11 @@
  */
 
 import { isPlainObject } from './validator';
-import { LEGACY_FLAT_SCHEMA_VERSION, PROJECT_FILE_SCHEMA_VERSION } from './schema';
+import {
+  LEGACY_FLAT_SCHEMA_VERSION,
+  PROJECT_FILE_SCHEMA_VERSION,
+  PROJECT_FILE_SCHEMA_VERSION_1_0,
+} from './schema';
 import type { Em3dFile } from './schema';
 
 /** 迁移结果。 */
@@ -38,20 +42,44 @@ const MIGRATIONS: Record<string, MigrationRule> = {
     const createdAt = typeof value['createdAt'] === 'string' ? value['createdAt'] : now;
     const document = {
       ...legacyDocument,
-      schemaVersion:
-        typeof legacyDocument['schemaVersion'] === 'string'
-          ? legacyDocument['schemaVersion']
-          : PROJECT_FILE_SCHEMA_VERSION,
+      schemaVersion: PROJECT_FILE_SCHEMA_VERSION_1_0,
     };
     return {
       manifest: {
         format: 'em3d',
         application: 'EasyModel 3D',
-        schemaVersion: PROJECT_FILE_SCHEMA_VERSION,
+        schemaVersion: PROJECT_FILE_SCHEMA_VERSION_1_0,
         createdAt,
         modifiedAt: now,
       },
       document,
+    };
+  },
+
+  /**
+   * v1.0：阶段 7 的工程文件，只包含基础几何体对象。
+   * 阶段 8 引入草图 / 特征 / 实体三类对象，工程文件 schema 升级为 1.1。
+   *
+   * 旧文件里的对象结构完全兼容（基础几何体的字段没有变化），
+   * 因此这一步只推进版本号：文档内的 schemaVersion 同步更新。
+   */
+  [PROJECT_FILE_SCHEMA_VERSION_1_0]: (value) => {
+    const now = new Date().toISOString();
+    const manifest = isPlainObject(value['manifest']) ? value['manifest'] : {};
+    const document = isPlainObject(value['document']) ? value['document'] : {};
+    return {
+      ...value,
+      manifest: {
+        format: 'em3d',
+        application: 'EasyModel 3D',
+        createdAt: typeof manifest['createdAt'] === 'string' ? manifest['createdAt'] : now,
+        modifiedAt: now,
+        schemaVersion: PROJECT_FILE_SCHEMA_VERSION,
+      },
+      document: {
+        ...document,
+        schemaVersion: PROJECT_FILE_SCHEMA_VERSION,
+      },
     };
   },
 };

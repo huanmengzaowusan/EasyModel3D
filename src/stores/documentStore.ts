@@ -11,6 +11,12 @@ import {
 export interface DocumentState {
   document: ProjectDocument;
   selectedObjectId: string | null;
+  /**
+   * 第二个选中对象 ID。
+   *
+   * 布尔运算需要两个运算对象：主选对象之外再按住 Ctrl 选择一个即可。
+   */
+  secondarySelectedObjectId: string | null;
   dirty: boolean;
   /** 当前工程对应的磁盘文件路径；从未保存过时为 null。 */
   currentFilePath: string | null;
@@ -21,6 +27,12 @@ export interface DocumentState {
    * 确保「对象已删除但属性面板仍引用旧对象」不会发生。
    */
   selectObject: (id: string | null) => void;
+  /**
+   * 设置第二个选中对象。
+   *
+   * 传入 null 清除；传入与主选对象相同的 ID 时按清除处理。
+   */
+  selectSecondaryObject: (id: string | null) => void;
   setProjectName: (name: string) => void;
   /** 追加模型对象；ID 与已有对象重复时抛出错误，不写入文档。 */
   addObject: (object: ModelObject) => void;
@@ -60,15 +72,31 @@ export interface DocumentState {
 export const useDocumentStore = create<DocumentState>()((set, get) => ({
   document: createEmptyProject(),
   selectedObjectId: null,
+  secondarySelectedObjectId: null,
   dirty: false,
   currentFilePath: null,
   selectObject: (id) =>
     set((state) => {
       if (id === null) {
-        return { selectedObjectId: null };
+        return { selectedObjectId: null, secondarySelectedObjectId: null };
       }
       const exists = state.document.objects.some((item) => item.id === id);
-      return { selectedObjectId: exists ? id : null };
+      return {
+        selectedObjectId: exists ? id : null,
+        // 主选对象变化时，第二选择对象不再有意义。
+        secondarySelectedObjectId: exists ? null : state.secondarySelectedObjectId,
+      };
+    }),
+  selectSecondaryObject: (id) =>
+    set((state) => {
+      if (id === null) {
+        return { secondarySelectedObjectId: null };
+      }
+      const exists = state.document.objects.some((item) => item.id === id);
+      if (!exists || id === state.selectedObjectId) {
+        return { secondarySelectedObjectId: null };
+      }
+      return { secondarySelectedObjectId: id };
     }),
   setProjectName: (name) =>
     set((state) => ({ document: { ...state.document, name }, dirty: true })),
@@ -170,6 +198,8 @@ export const useDocumentStore = create<DocumentState>()((set, get) => ({
       },
       // 删除的正是当前选中对象时必须清理选择，避免属性面板残留旧引用。
       selectedObjectId: current.selectedObjectId === id ? null : current.selectedObjectId,
+      secondarySelectedObjectId:
+        current.secondarySelectedObjectId === id ? null : current.secondarySelectedObjectId,
       dirty: true,
     }));
     return true;
@@ -179,6 +209,9 @@ export const useDocumentStore = create<DocumentState>()((set, get) => ({
       const stillExists =
         current.selectedObjectId !== null &&
         objects.some((item) => item.id === current.selectedObjectId);
+      const secondaryStillExists =
+        current.secondarySelectedObjectId !== null &&
+        objects.some((item) => item.id === current.secondarySelectedObjectId);
       return {
         document: {
           ...current.document,
@@ -186,6 +219,7 @@ export const useDocumentStore = create<DocumentState>()((set, get) => ({
         },
         // 选中对象已被移除时同步清理，避免属性面板引用失效对象。
         selectedObjectId: stillExists ? current.selectedObjectId : null,
+        secondarySelectedObjectId: secondaryStillExists ? current.secondarySelectedObjectId : null,
         dirty: true,
       };
     }),
@@ -195,6 +229,7 @@ export const useDocumentStore = create<DocumentState>()((set, get) => ({
     set({
       document,
       selectedObjectId: null,
+      secondarySelectedObjectId: null,
       currentFilePath: filePath,
       dirty: false,
     }),
@@ -202,6 +237,7 @@ export const useDocumentStore = create<DocumentState>()((set, get) => ({
     set({
       document: createEmptyProject(name),
       selectedObjectId: null,
+      secondarySelectedObjectId: null,
       currentFilePath: null,
       dirty: false,
     }),
@@ -214,4 +250,20 @@ export function selectSelectedObject(
     return null;
   }
   return state.document.objects.find((object) => object.id === state.selectedObjectId) ?? null;
+}
+
+/**
+ * 取第二个选中对象（布尔运算的另一个运算对象）。
+ *
+ * 未设置或引用失效时返回 null。
+ */
+export function selectSecondarySelectedObject(
+  state: DocumentState,
+): ProjectDocument['objects'][number] | null {
+  if (!state.secondarySelectedObjectId) {
+    return null;
+  }
+  return (
+    state.document.objects.find((object) => object.id === state.secondarySelectedObjectId) ?? null
+  );
 }

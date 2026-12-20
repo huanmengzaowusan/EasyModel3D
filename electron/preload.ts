@@ -48,6 +48,15 @@ const em3dApi = {
     confirmUnsavedChanges: (projectName: string) =>
       ipcRenderer.invoke(IPC_CHANNELS.projectConfirmUnsaved, projectName),
   },
+  kernel: {
+    /** 读取几何内核的 wasm 二进制（渲染进程没有文件读权限）。 */
+    readWasmBinary: () => ipcRenderer.invoke(IPC_CHANNELS.cadReadWasm),
+    /** 选择并读取 STEP 文件。 */
+    importStep: () => ipcRenderer.invoke(IPC_CHANNELS.cadImportStep),
+    /** 保存 STEP 文件。 */
+    exportStep: (content: string, defaultName: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.cadExportStep, content, defaultName),
+  },
 } as const;
 
 contextBridge.exposeInMainWorld('em3d', em3dApi);

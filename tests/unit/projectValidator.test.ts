@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { PROJECT_FILE_SCHEMA_VERSION } from '../../src/core/project/schema';
 import { validateProjectFile } from '../../src/core/project/validator';
 import { createSampleFileText } from '../helpers/projectFixtures';
 
@@ -121,5 +122,107 @@ describe('工程文件校验', () => {
     const result = validateProjectFile(value);
     expect(result.ok).toBe(true);
     expect(result.warnings.length).toBeGreaterThan(0);
+  });
+});
+
+describe('阶段 8 的草图 / 特征 / 实体校验', () => {
+  const base = {
+    name: '对象',
+    transform: { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
+    materialId: null,
+    visible: true,
+  };
+
+  function validate(objects: unknown[]): { ok: boolean; errors: string[]; warnings: string[] } {
+    return validateProjectFile({
+      manifest: { format: 'em3d', schemaVersion: PROJECT_FILE_SCHEMA_VERSION },
+      document: {
+        schemaVersion: PROJECT_FILE_SCHEMA_VERSION,
+        projectId: 'project-test',
+        name: 'Demo',
+        lengthUnit: 'mm',
+        massUnit: 'kg',
+        objects,
+      },
+    });
+  }
+
+  it('合法的草图对象通过校验', () => {
+    const result = validate([
+      {
+        ...base,
+        id: 'sketch-1',
+        kind: 'sketch',
+        sketch: {
+          plane: 'xy',
+          entities: [
+            { id: 'r1', kind: 'rectangle', corner: { x: 0, y: 0 }, width: 10, height: 20 },
+          ],
+          constraints: [],
+        },
+        parameters: {},
+      },
+    ]);
+    expect(result.ok).toBe(true);
+  });
+
+  it('草图几何非法时给出明确错误', () => {
+    const result = validate([
+      {
+        ...base,
+        id: 'sketch-1',
+        kind: 'sketch',
+        sketch: {
+          plane: 'xy',
+          entities: [{ id: 'r1', kind: 'rectangle', corner: { x: 0, y: 0 }, width: 0, height: 20 }],
+          constraints: [],
+        },
+        parameters: {},
+      },
+    ]);
+    expect(result.ok).toBe(false);
+    expect(result.errors.join('；')).toContain('width');
+  });
+
+  it('特征缺少草图引用时给出错误', () => {
+    const result = validate([
+      {
+        ...base,
+        id: 'feature-1',
+        kind: 'feature',
+        feature: { type: 'extrude' },
+        parameters: { distance: 10 },
+      },
+    ]);
+    expect(result.ok).toBe(false);
+    expect(result.errors.join('；')).toContain('sketchId');
+  });
+
+  it('实体来源非法时给出错误', () => {
+    const result = validate([
+      {
+        ...base,
+        id: 'solid-1',
+        kind: 'solid',
+        solid: { type: 'unknown' },
+        parameters: {},
+      },
+    ]);
+    expect(result.ok).toBe(false);
+    expect(result.errors.join('；')).toContain('solid.type');
+  });
+
+  it('引用的来源对象缺失时给出警告而不是阻断打开', () => {
+    const result = validate([
+      {
+        ...base,
+        id: 'feature-1',
+        kind: 'feature',
+        feature: { type: 'extrude', sketchId: 'missing' },
+        parameters: { distance: 10 },
+      },
+    ]);
+    expect(result.ok).toBe(true);
+    expect(result.warnings.join('；')).toContain('引用的草图');
   });
 });

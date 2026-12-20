@@ -1,9 +1,10 @@
+import { PROJECT_FILE_SCHEMA_VERSION } from '../../src/core/project/schema';
 import type { ProjectDocument } from '../../src/core/types/document';
 
 /** 构造一个包含长方体的工程文档。 */
 export function createSampleDocument(): ProjectDocument {
   return {
-    schemaVersion: '1.0',
+    schemaVersion: PROJECT_FILE_SCHEMA_VERSION,
     projectId: 'project-test',
     name: 'DemoPart',
     lengthUnit: 'mm',
@@ -34,7 +35,7 @@ export function createSampleFileText(): string {
       manifest: {
         format: 'em3d',
         application: 'EasyModel 3D',
-        schemaVersion: '1.0',
+        schemaVersion: PROJECT_FILE_SCHEMA_VERSION,
         createdAt: '2026-01-01T00:00:00.000Z',
         modifiedAt: '2026-01-01T00:00:00.000Z',
       },
