@@ -19,10 +19,7 @@ import path from 'node:path';
 import { app, ipcMain } from 'electron';
 import { IPC_CHANNELS } from './channels';
 import { writeFileAtomic } from './projectFile';
-import {
-  classifySolverFailure,
-  type SolverFailureCode,
-} from './solverErrors';
+import { classifySolverFailure, type SolverFailureCode } from './solverErrors';
 
 /** 默认求解超时（毫秒）。 */
 export const DEFAULT_SOLVE_TIMEOUT_MS = 300_000;
@@ -226,7 +223,11 @@ export async function runSolver(request: SolverRunRequest): Promise<SolverRunRes
     return { ok: false, errorCode: 'SOLVER_FAILED', error: check.error };
   }
   if (!check.available || check.resolvedPath === undefined) {
-    return { ok: false, errorCode: 'SOLVER_NOT_FOUND', error: check.guidance ?? '未检测到 CalculiX' };
+    return {
+      ok: false,
+      errorCode: 'SOLVER_NOT_FOUND',
+      error: check.guidance ?? '未检测到 CalculiX',
+    };
   }
 
   const workDir = path.join(

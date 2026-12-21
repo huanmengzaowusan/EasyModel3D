@@ -148,8 +148,8 @@ export function ResultsDialog({ onClose }: ResultsDialogProps) {
         }
       >
         <p className="em-results__hint" data-testid="results-empty">
-          当前会话还没有求解结果。请先在「分析 → 前处理」生成网格并定义工况，
-          再执行「分析 → 求解」。
+          当前会话还没有求解结果。请先在「分析 → 前处理」生成网格并定义工况， 再执行「分析 →
+          求解」。
         </p>
         {log ? (
           <details className="em-results__log">
@@ -243,7 +243,12 @@ export function ResultsDialog({ onClose }: ResultsDialogProps) {
 
       {status && status.status !== 'valid' ? (
         <p className="em-results__stale" data-testid="results-stale">
-          结果状态：{status.status === 'stale' ? '已过期' : status.status === 'corrupt' ? '已损坏' : '引用缺失'}
+          结果状态：
+          {status.status === 'stale'
+            ? '已过期'
+            : status.status === 'corrupt'
+              ? '已损坏'
+              : '引用缺失'}
           ——{status.reason}；云图与导出仅供参考或不可用，建议重新求解。
         </p>
       ) : null}
@@ -314,7 +319,14 @@ export function ResultsDialog({ onClose }: ResultsDialogProps) {
               const entryStatus = getResultStatus(entry);
               const isActive = result?.resultId === entry.resultId;
               return (
-                <li key={entry.resultId} className={isActive ? 'em-results__history-item em-results__history-item--active' : 'em-results__history-item'}>
+                <li
+                  key={entry.resultId}
+                  className={
+                    isActive
+                      ? 'em-results__history-item em-results__history-item--active'
+                      : 'em-results__history-item'
+                  }
+                >
                   <span>
                     {formatIso(entry.solvedAt)} · CalculiX {entry.solverVersion ?? '?'} ·{' '}
                     {entry.nodeCount} 节点 / {entry.tetCount} 单元 · 最大位移{' '}
@@ -448,7 +460,11 @@ export function ResultsDialog({ onClose }: ResultsDialogProps) {
 }
 
 /** 两次结果对比表；网格不同时明确提示不能等价比较。 */
-function ComparisonTable({ comparison }: { comparison: ReturnType<typeof comparePersistedResults> }) {
+function ComparisonTable({
+  comparison,
+}: {
+  comparison: ReturnType<typeof comparePersistedResults>;
+}) {
   const { left, right } = comparison;
   const rows: Array<{ label: string; left: string; right: string; delta: string }> = [
     {

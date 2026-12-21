@@ -153,9 +153,7 @@ export const cadService = {
         ...(type === 'revolve' && options.axis ? { axis: options.axis } : {}),
       },
       parameters:
-        type === 'extrude'
-          ? { distance: options.distance ?? 20 }
-          : { angle: options.angle ?? 360 },
+        type === 'extrude' ? { distance: options.distance ?? 20 } : { angle: options.angle ?? 360 },
     };
 
     const result = historyService.execute(new CreateObjectCommand(object));

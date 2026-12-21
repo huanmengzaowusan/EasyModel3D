@@ -14,10 +14,7 @@ export default defineConfig({
       name: 'harden-csp-for-production',
       apply: 'build',
       transformIndexHtml(html) {
-        return html.replace(
-          /connect-src[^;"]*/,
-          "connect-src 'self'",
-        );
+        return html.replace(/connect-src[^;"]*/, "connect-src 'self'");
       },
     },
   ],

@@ -25,8 +25,6 @@ export function isProjectFileTooLarge(sizeBytes: number): boolean {
 /** 体积超限时的用户可读错误信息。 */
 export function projectFileTooLargeError(sizeBytes: number): string {
   const actualMb =
-    Number.isFinite(sizeBytes) && sizeBytes >= 0
-      ? Math.round(sizeBytes / (1024 * 1024))
-      : '未知';
+    Number.isFinite(sizeBytes) && sizeBytes >= 0 ? Math.round(sizeBytes / (1024 * 1024)) : '未知';
   return `工程文件体积超过上限（实际约 ${actualMb} MB，上限 ${MAX_PROJECT_FILE_MB} MB），已拒绝读取。请确认文件是否损坏或被篡改`;
 }

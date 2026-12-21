@@ -58,9 +58,7 @@ export function registerResultExportIpcHandlers(getWindow: () => BrowserWindow |
         return { ok: false, canceled: false, error: '导出内容无效' };
       }
       const name =
-        typeof defaultName === 'string' && defaultName.trim() !== ''
-          ? defaultName
-          : '分析结果.csv';
+        typeof defaultName === 'string' && defaultName.trim() !== '' ? defaultName : '分析结果.csv';
       return exportResultFile(getWindow(), content, name);
     },
   );

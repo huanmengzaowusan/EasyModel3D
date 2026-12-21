@@ -140,7 +140,10 @@ export function resolveActiveCase(state: SimulationState): SimulationCase | null
 }
 
 /** 按 ID 就地更新一条工况；ID 不存在时返回原容器。 */
-export function upsertCaseInState(state: SimulationState, simulation: SimulationCase): SimulationState {
+export function upsertCaseInState(
+  state: SimulationState,
+  simulation: SimulationCase,
+): SimulationState {
   const exists = state.cases.some((item) => item.id === simulation.id);
   return {
     ...state,
@@ -152,10 +155,7 @@ export function upsertCaseInState(state: SimulationState, simulation: Simulation
 }
 
 /** 设置激活工况；ID 不存在时不改变容器。 */
-export function setActiveCaseInState(
-  state: SimulationState,
-  caseId: string,
-): SimulationState {
+export function setActiveCaseInState(state: SimulationState, caseId: string): SimulationState {
   if (!state.cases.some((item) => item.id === caseId)) {
     return state;
   }

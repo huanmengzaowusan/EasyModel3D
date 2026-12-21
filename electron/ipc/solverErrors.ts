@@ -7,10 +7,7 @@
 
 /** 求解失败的错误码（与渲染进程 AppErrorCode 的求解段保持一致）。 */
 export type SolverFailureCode =
-  | 'SOLVER_NOT_FOUND'
-  | 'SOLVER_FAILED'
-  | 'SOLVER_TIMEOUT'
-  | 'SOLVER_CANCELLED';
+  'SOLVER_NOT_FOUND' | 'SOLVER_FAILED' | 'SOLVER_TIMEOUT' | 'SOLVER_CANCELLED';
 
 /** 一次求解进程结束后的原始状态。 */
 export interface SolverFailureInput {

@@ -16,11 +16,7 @@ import type { ParsedSolverResult } from './solverTypes';
 
 /** 结果云图可选择的场量。 */
 export type ResultFieldKey =
-  | 'displacement-magnitude'
-  | 'displacement-x'
-  | 'displacement-y'
-  | 'displacement-z'
-  | 'von-mises';
+  'displacement-magnitude' | 'displacement-x' | 'displacement-y' | 'displacement-z' | 'von-mises';
 
 /** 场量的界面名称与单位（长度 mm、应力 MPa，禁止隐式换算）。 */
 export const RESULT_FIELD_LABELS: Record<ResultFieldKey, string> = {
@@ -76,8 +72,7 @@ export interface SimulationResult {
 }
 
 export type SimulationResultBuild =
-  | { ok: true; value: SimulationResult }
-  | { ok: false; errors: string[] };
+  { ok: true; value: SimulationResult } | { ok: false; errors: string[] };
 
 /** 创建持久化结果的参数。 */
 export interface PersistedResultMeta {

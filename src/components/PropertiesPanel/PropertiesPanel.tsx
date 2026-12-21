@@ -332,9 +332,7 @@ export function PropertiesPanel() {
                   </div>
                   <div className="em-properties__row">
                     <dt>类型</dt>
-                    <dd data-testid="properties-object-type">
-                      {objectTypeLabel(selectedObject)}
-                    </dd>
+                    <dd data-testid="properties-object-type">{objectTypeLabel(selectedObject)}</dd>
                   </div>
                   <div className="em-properties__row">
                     <dt>可见性</dt>
@@ -370,9 +368,7 @@ export function PropertiesPanel() {
                     </div>
                     <div className="em-properties__row">
                       <dt>几何实体</dt>
-                      <dd>
-                        {sketchCounts.lines + sketchCounts.circles + sketchCounts.rectangles}
-                      </dd>
+                      <dd>{sketchCounts.lines + sketchCounts.circles + sketchCounts.rectangles}</dd>
                     </div>
                     <div className="em-properties__row">
                       <dt>约束</dt>

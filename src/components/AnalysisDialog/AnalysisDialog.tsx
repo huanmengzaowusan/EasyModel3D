@@ -113,10 +113,7 @@ export function AnalysisDialog({ onClose }: AnalysisDialogProps) {
     return { ...document, simulation: { ...simState, activeCaseId: draft.id, cases } };
   }, [document, draft]);
 
-  const validation = useMemo(
-    () => validateCurrentCase(validationDocument),
-    [validationDocument],
-  );
+  const validation = useMemo(() => validateCurrentCase(validationDocument), [validationDocument]);
 
   // 工况列表来自应用服务（内部读取 store）；document 变化时本组件已重渲染，直接计算。
   const cases = listCases();
@@ -444,7 +441,11 @@ export function AnalysisDialog({ onClose }: AnalysisDialogProps) {
             {cases.map((item) => (
               <li
                 key={item.id}
-                className={item.id === draft?.id ? 'em-analysis__case em-analysis__case--active' : 'em-analysis__case'}
+                className={
+                  item.id === draft?.id
+                    ? 'em-analysis__case em-analysis__case--active'
+                    : 'em-analysis__case'
+                }
               >
                 <button
                   type="button"
@@ -476,11 +477,7 @@ export function AnalysisDialog({ onClose }: AnalysisDialogProps) {
                     >
                       确定
                     </button>
-                    <button
-                      type="button"
-                      className="em-button"
-                      onClick={() => setRenamingId(null)}
-                    >
+                    <button type="button" className="em-button" onClick={() => setRenamingId(null)}>
                       取消
                     </button>
                   </>

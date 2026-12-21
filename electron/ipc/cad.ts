@@ -42,13 +42,7 @@ export function resolveOcctWasmPath(): string {
 export async function readOcctWasm(): Promise<{ ok: boolean; data?: Uint8Array; error?: string }> {
   const candidates = [
     path.join(__dirname, PACKAGED_WASM_FILE),
-    path.join(
-      app.getAppPath(),
-      'node_modules',
-      'opencascade.js',
-      'dist',
-      'opencascade.wasm.wasm',
-    ),
+    path.join(app.getAppPath(), 'node_modules', 'opencascade.js', 'dist', 'opencascade.wasm.wasm'),
   ];
   for (const candidate of candidates) {
     try {
@@ -65,9 +59,7 @@ export async function readOcctWasm(): Promise<{ ok: boolean; data?: Uint8Array; 
 }
 
 /** 弹出 STEP 文件选择框并读取内容。 */
-export async function importStepFile(
-  win: BrowserWindow | null,
-): Promise<{
+export async function importStepFile(win: BrowserWindow | null): Promise<{
   ok: boolean;
   canceled: boolean;
   content?: string;
@@ -151,9 +143,8 @@ export function registerCadIpcHandlers(getWindow: () => BrowserWindow | null): v
       if (typeof content !== 'string') {
         return { ok: false, canceled: false, error: 'STEP 内容无效' };
       }
-      const name = typeof defaultName === 'string' && defaultName.trim() !== ''
-        ? defaultName
-        : 'model.step';
+      const name =
+        typeof defaultName === 'string' && defaultName.trim() !== '' ? defaultName : 'model.step';
       return exportStepFile(getWindow(), content, name);
     },
   );

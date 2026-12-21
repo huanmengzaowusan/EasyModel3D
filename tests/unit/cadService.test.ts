@@ -121,9 +121,7 @@ class CadStubKernel implements GeometryKernel {
 
   transform(shape: KernelShape, transform: Transform3D): KernelResult<KernelShape> {
     const scale = Math.abs(transform.scale[0] * transform.scale[1] * transform.scale[2]);
-    return kernelOk(
-      createStubShape({ volume: (shape.native as StubData).volume * scale }),
-    );
+    return kernelOk(createStubShape({ volume: (shape.native as StubData).volume * scale }));
   }
 
   measure(shape: KernelShape): KernelResult<KernelMeasurements> {
@@ -158,9 +156,7 @@ class CadStubKernel implements GeometryKernel {
 function rectangleSketch(width: number, height: number): SketchData {
   return {
     plane: 'xy',
-    entities: [
-      { id: 'r1', kind: 'rectangle', corner: { x: 0, y: 0 }, width, height },
-    ],
+    entities: [{ id: 'r1', kind: 'rectangle', corner: { x: 0, y: 0 }, width, height }],
     constraints: [],
   };
 }
@@ -268,7 +264,10 @@ describe('特征创建', () => {
     const sketchId = sketch.value?.id ?? '';
     cadService.updateSketch(sketchId, rectangleSketch(10, 20));
 
-    const axis = { point: [0, 0, 0] as [number, number, number], direction: [1, 0, 0] as [number, number, number] };
+    const axis = {
+      point: [0, 0, 0] as [number, number, number],
+      direction: [1, 0, 0] as [number, number, number],
+    };
     const result = await cadService.createFeature(sketchId, 'revolve', { angle: 180, axis });
     expect(result.ok).toBe(true);
     expect(result.value?.feature.axis).toEqual(axis);
@@ -375,10 +374,7 @@ describe('布尔运算', () => {
 
 describe('STEP 导入', () => {
   it('多实体文件按索引拆分，各对象取各自的实体', async () => {
-    stub.importedShapes = [
-      createStubShape({ volume: 111 }),
-      createStubShape({ volume: 222 }),
-    ];
+    stub.importedShapes = [createStubShape({ volume: 111 }), createStubShape({ volume: 222 })];
     installBridge({ ok: true, canceled: false, content: 'ISO-10303-21;', fileName: 'part.step' });
 
     const result = await cadService.importStep();
@@ -424,7 +420,10 @@ describe('STEP 导出', () => {
       materialId: null,
       visible: true,
     });
-    installBridge({ ok: true, canceled: true }, { ok: true, canceled: false, filePath: 'C:/temp/长方体 1.step' });
+    installBridge(
+      { ok: true, canceled: true },
+      { ok: true, canceled: false, filePath: 'C:/temp/长方体 1.step' },
+    );
 
     const result = await cadService.exportStep('box-1');
     expect(result.ok).toBe(true);
@@ -451,13 +450,23 @@ describe('求值签名', () => {
       kind: 'feature' as const,
       feature: { type: 'revolve' as const, sketchId },
       parameters: { angle: 360 },
-      transform: { position: [0, 0, 0] as [number, number, number], rotation: [0, 0, 0] as [number, number, number], scale: [1, 1, 1] as [number, number, number] },
+      transform: {
+        position: [0, 0, 0] as [number, number, number],
+        rotation: [0, 0, 0] as [number, number, number],
+        scale: [1, 1, 1] as [number, number, number],
+      },
       materialId: null,
       visible: true,
     };
     const withAxis = {
       ...base,
-      feature: { ...base.feature, axis: { point: [0, 0, 0] as [number, number, number], direction: [1, 0, 0] as [number, number, number] } },
+      feature: {
+        ...base.feature,
+        axis: {
+          point: [0, 0, 0] as [number, number, number],
+          direction: [1, 0, 0] as [number, number, number],
+        },
+      },
     };
     const before = computeObjectSignature(base, objects);
     const after = computeObjectSignature(withAxis, objects);
@@ -481,8 +490,6 @@ describe('求值签名', () => {
       solid: { ...base.solid, solidIndex: 1 } as SolidModelObject['solid'],
     };
     const objects = [base, other];
-    expect(computeObjectSignature(base, objects)).not.toBe(
-      computeObjectSignature(other, objects),
-    );
+    expect(computeObjectSignature(base, objects)).not.toBe(computeObjectSignature(other, objects));
   });
 });

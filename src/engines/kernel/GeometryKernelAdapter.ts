@@ -166,11 +166,7 @@ export class GeometryKernelAdapter {
     return kernel.ok ? kernel.value.booleanOperation(operation, first, second) : kernel;
   }
 
-  extrude(
-    profile: KernelProfile,
-    distance: number,
-    direction: Vec3,
-  ): KernelResult<KernelShape> {
+  extrude(profile: KernelProfile, distance: number, direction: Vec3): KernelResult<KernelShape> {
     const kernel = this.require();
     return kernel.ok ? kernel.value.extrude(profile, distance, direction) : kernel;
   }

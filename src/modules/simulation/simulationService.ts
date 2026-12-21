@@ -16,10 +16,7 @@ import {
 } from '../../core/simulation/solverTypes';
 import { buildSolverInput } from '../../core/simulation/inpWriter';
 import { parseFrd } from '../../core/simulation/frdParser';
-import {
-  createEmptySimulationState,
-  resolveActiveCase,
-} from '../../core/simulation/caseEditor';
+import { createEmptySimulationState, resolveActiveCase } from '../../core/simulation/caseEditor';
 import {
   validateSimulation,
   type SimulationValidationResult,
@@ -51,7 +48,11 @@ export function resolveCaseForSolve(
   caseId?: string,
 ): { simulation: ReturnType<typeof resolveActiveCase> } {
   const simState = document.simulation ?? createEmptySimulationState();
-  return { simulation: caseId ? (simState.cases.find((item) => item.id === caseId) ?? null) : resolveActiveCase(simState) };
+  return {
+    simulation: caseId
+      ? (simState.cases.find((item) => item.id === caseId) ?? null)
+      : resolveActiveCase(simState),
+  };
 }
 
 /** 从文档与材料解析就绪性（供界面显示，也可由求解流程复用）。 */
@@ -108,7 +109,10 @@ function toSolverMaterial(materialId: string): SolverMaterial | null {
 }
 
 /** 对指定文档执行一次真实静力学求解；caseId 缺省时求解激活工况。 */
-export async function solveCase(document: ProjectDocument, caseId?: string): Promise<SolveCaseResult> {
+export async function solveCase(
+  document: ProjectDocument,
+  caseId?: string,
+): Promise<SolveCaseResult> {
   const simulation = resolveCaseForSolve(document, caseId).simulation;
   if (!simulation) {
     return { ok: false, errorCode: 'VALIDATION_ERROR', errors: ['尚未创建分析工况'], warnings: [] };

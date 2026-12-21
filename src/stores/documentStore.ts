@@ -228,7 +228,9 @@ export const useDocumentStore = create<DocumentState>()((set, get) => ({
                       ? cases[0].id
                       : simulation.activeCaseId,
                   cases,
-                  results: simulation.results.filter((item) => !invalidatedCaseIds.has(item.caseId)),
+                  results: simulation.results.filter(
+                    (item) => !invalidatedCaseIds.has(item.caseId),
+                  ),
                 };
         }
       }

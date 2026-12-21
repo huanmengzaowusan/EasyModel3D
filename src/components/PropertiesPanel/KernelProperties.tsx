@@ -96,7 +96,9 @@ export function KernelProperties({ object, objects }: KernelPropertiesProps) {
           <div className="em-properties__row">
             <dt>重心</dt>
             <dd className="em-mono" data-testid="properties-kernel-centroid">
-              {measurement.value.centerOfMass.map((value) => formatMeasurement(value, 2)).join(', ')}{' '}
+              {measurement.value.centerOfMass
+                .map((value) => formatMeasurement(value, 2))
+                .join(', ')}{' '}
               mm
             </dd>
           </div>

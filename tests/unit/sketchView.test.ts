@@ -66,12 +66,7 @@ describe('草图显示辅助', () => {
     expect(point.x).toBeCloseTo(50, 6);
     expect(point.y).toBeCloseTo(50, 6);
 
-    const top = clientToSketchPoint(
-      50,
-      0,
-      { left: 0, top: 0, width: 100, height: 100 },
-      viewBox,
-    );
+    const top = clientToSketchPoint(50, 0, { left: 0, top: 0, width: 100, height: 100 }, viewBox);
     expect(top.y).toBeCloseTo(100, 6);
   });
 
@@ -104,12 +99,7 @@ describe('草图约束草稿', () => {
       expect(missing.error).toContain('两个点');
     }
 
-    const created = createConstraintDraft(
-      sketch,
-      'coincident',
-      [],
-      ['line-1.start', 'line-1.end'],
-    );
+    const created = createConstraintDraft(sketch, 'coincident', [], ['line-1.start', 'line-1.end']);
     expect(created.ok).toBe(true);
     if (created.ok) {
       expect(created.constraint.points).toEqual(['line-1.start', 'line-1.end']);

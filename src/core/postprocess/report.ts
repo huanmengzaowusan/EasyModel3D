@@ -52,7 +52,9 @@ function formatIso(iso: string): string {
 export function buildAnalysisReport(input: AnalysisReportInput): string {
   const { projectName, mesh, simulation, material, result } = input;
   const generatedAt = input.generatedAt ?? new Date().toISOString();
-  const solverText = input.solverVersion ? `CalculiX ${input.solverVersion}` : 'CalculiX（版本未知）';
+  const solverText = input.solverVersion
+    ? `CalculiX ${input.solverVersion}`
+    : 'CalculiX（版本未知）';
 
   const lines: string[] = [
     `# EasyModel 3D 线弹性静力学分析报告`,

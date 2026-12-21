@@ -28,9 +28,7 @@ function sketch(id: string, width = 10): SketchModelObject {
     kind: 'sketch',
     sketch: {
       plane: 'xy',
-      entities: [
-        { id: 'r1', kind: 'rectangle', corner: { x: 0, y: 0 }, width, height: 20 },
-      ],
+      entities: [{ id: 'r1', kind: 'rectangle', corner: { x: 0, y: 0 }, width, height: 20 }],
       constraints: [],
     },
     parameters: {},

@@ -148,10 +148,14 @@ describe('分析工况校验', () => {
 
   it('缺少边界条件或载荷都是致命错误', () => {
     const withoutBc = makeInput({ simulation: makeSimulation({ boundaryConditions: [] }) });
-    expect(validateSimulation(withoutBc).errors.some((i) => i.message.includes('固定约束'))).toBe(true);
+    expect(validateSimulation(withoutBc).errors.some((i) => i.message.includes('固定约束'))).toBe(
+      true,
+    );
 
     const withoutLoad = makeInput({ simulation: makeSimulation({ loads: [] }) });
-    expect(validateSimulation(withoutLoad).errors.some((i) => i.message.includes('载荷'))).toBe(true);
+    expect(validateSimulation(withoutLoad).errors.some((i) => i.message.includes('载荷'))).toBe(
+      true,
+    );
   });
 
   it('引用不存在的面组是致命错误', () => {
@@ -170,19 +174,31 @@ describe('分析工况校验', () => {
     });
     const result = validateSimulation(makeInput({ simulation }));
     expect(result.ready).toBe(false);
-    expect(result.errors.filter((issue) => issue.message.includes('没有指定任何面组'))).toHaveLength(2);
+    expect(
+      result.errors.filter((issue) => issue.message.includes('没有指定任何面组')),
+    ).toHaveLength(2);
   });
 
   it('不支持的边界条件与载荷类型必须报错，不允许静默忽略', () => {
-    const unknownBc = { id: 'bc-x', kind: 'thermal-xyz', faceGroupEntityTags: [1] } as unknown as BoundaryCondition;
-    const unknownLoad = { id: 'load-x', kind: 'wind-load', faceGroupEntityTags: [1] } as unknown as Load;
+    const unknownBc = {
+      id: 'bc-x',
+      kind: 'thermal-xyz',
+      faceGroupEntityTags: [1],
+    } as unknown as BoundaryCondition;
+    const unknownLoad = {
+      id: 'load-x',
+      kind: 'wind-load',
+      faceGroupEntityTags: [1],
+    } as unknown as Load;
     const simulation = makeSimulation({
       boundaryConditions: [unknownBc],
       loads: [unknownLoad],
     });
     const result = validateSimulation(makeInput({ simulation }));
     expect(result.ready).toBe(false);
-    expect(result.errors.some((issue) => issue.message.includes('不支持的边界条件类型'))).toBe(true);
+    expect(result.errors.some((issue) => issue.message.includes('不支持的边界条件类型'))).toBe(
+      true,
+    );
     expect(result.errors.some((issue) => issue.message.includes('不支持的载荷类型'))).toBe(true);
   });
 
@@ -192,14 +208,18 @@ describe('分析工况校验', () => {
         loads: [{ id: 'load-1', kind: 'force', faceGroupEntityTags: [2], components: [0, 0, 0] }],
       }),
     });
-    expect(validateSimulation(zeroForce).errors.some((i) => i.message.includes('全为 0'))).toBe(true);
+    expect(validateSimulation(zeroForce).errors.some((i) => i.message.includes('全为 0'))).toBe(
+      true,
+    );
 
     const badPressure = makeInput({
       simulation: makeSimulation({
         loads: [{ id: 'load-2', kind: 'pressure', faceGroupEntityTags: [2], value: -5 }],
       }),
     });
-    expect(validateSimulation(badPressure).errors.some((i) => i.message.includes('大于 0'))).toBe(true);
+    expect(validateSimulation(badPressure).errors.some((i) => i.message.includes('大于 0'))).toBe(
+      true,
+    );
   });
 
   it('材料缺失是致命错误，密度缺失是警告', () => {

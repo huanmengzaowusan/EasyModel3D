@@ -29,12 +29,8 @@ export interface FeatureParameterSpec {
 
 /** 特征参数规格表。 */
 export const FEATURE_PARAMETER_SPECS: Record<FeatureType, FeatureParameterSpec[]> = {
-  extrude: [
-    { key: 'distance', label: '拉伸距离', unit: 'mm', min: 0.01, max: 1_000_000, step: 1 },
-  ],
-  revolve: [
-    { key: 'angle', label: '旋转角度', unit: '°', min: 0.01, max: 360, step: 5 },
-  ],
+  extrude: [{ key: 'distance', label: '拉伸距离', unit: 'mm', min: 0.01, max: 1_000_000, step: 1 }],
+  revolve: [{ key: 'angle', label: '旋转角度', unit: '°', min: 0.01, max: 360, step: 5 }],
 };
 
 /** 特征参数展示条目。 */
@@ -63,8 +59,7 @@ export function listFeatureParameters(
 
 /** 特征参数校验结果。 */
 export type FeatureParameterValidation =
-  | { ok: true; parameters: Record<string, number> }
-  | { ok: false; errors: string[] };
+  { ok: true; parameters: Record<string, number> } | { ok: false; errors: string[] };
 
 /**
  * 校验特征参数。

@@ -47,9 +47,7 @@ export type KernelError = GeometryKernelError;
  * 内核调用一律返回结果对象而不是抛异常：
  * 界面必须能拿到明确失败原因，而不是静默失败。
  */
-export type KernelResult<T> =
-  | { ok: true; value: T }
-  | { ok: false; error: GeometryKernelError };
+export type KernelResult<T> = { ok: true; value: T } | { ok: false; error: GeometryKernelError };
 
 /** 构造成功结果。 */
 export function kernelOk<T>(value: T): KernelResult<T> {
@@ -57,7 +55,11 @@ export function kernelOk<T>(value: T): KernelResult<T> {
 }
 
 /** 构造失败结果。 */
-export function kernelFail<T>(code: KernelErrorCode, message: string, detail?: string): KernelResult<T> {
+export function kernelFail<T>(
+  code: KernelErrorCode,
+  message: string,
+  detail?: string,
+): KernelResult<T> {
   return { ok: false, error: new GeometryKernelError(code, message, detail) };
 }
 
@@ -164,17 +166,9 @@ export interface GeometryKernel {
     second: KernelShape,
   ): KernelResult<KernelShape>;
   /** 拉伸轮廓生成实体。 */
-  extrude(
-    profile: KernelProfile,
-    distance: number,
-    direction: Vec3,
-  ): KernelResult<KernelShape>;
+  extrude(profile: KernelProfile, distance: number, direction: Vec3): KernelResult<KernelShape>;
   /** 旋转轮廓生成实体。 */
-  revolve(
-    profile: KernelProfile,
-    axis: KernelAxis,
-    angleDeg: number,
-  ): KernelResult<KernelShape>;
+  revolve(profile: KernelProfile, axis: KernelAxis, angleDeg: number): KernelResult<KernelShape>;
   /** 对形状施加变换（位置 / 旋转 / 缩放）。 */
   transform(shape: KernelShape, transform: Transform3D): KernelResult<KernelShape>;
   /** 读取精确体积、表面积与重心。 */

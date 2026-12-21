@@ -63,9 +63,7 @@ describe('多工况管理界面（1.1.0）', () => {
     await user.click(await screen.findByRole('checkbox'));
     await user.click(screen.getByTestId('analysis-save-case'));
 
-    expect(
-      await screen.findByTestId('analysis-case-select-静力学工况 1'),
-    ).toBeInTheDocument();
+    expect(await screen.findByTestId('analysis-case-select-静力学工况 1')).toBeInTheDocument();
     const simulation = useDocumentStore.getState().document.simulation;
     expect(simulation?.cases).toHaveLength(1);
     expect(simulation?.activeCaseId).toBe(simulation?.cases[0]?.id);
@@ -80,9 +78,7 @@ describe('多工况管理界面（1.1.0）', () => {
     await waitFor(() => expect(summary).toHaveTextContent('节点：4'), { timeout: 5000 });
     await user.click(screen.getByTestId('analysis-create-case'));
 
-    expect(
-      await screen.findByTestId('analysis-case-select-静力学工况 1'),
-    ).toBeInTheDocument();
+    expect(await screen.findByTestId('analysis-case-select-静力学工况 1')).toBeInTheDocument();
     const simulation = useDocumentStore.getState().document.simulation;
     expect(simulation?.cases).toHaveLength(1);
   });
@@ -98,9 +94,7 @@ describe('多工况管理界面（1.1.0）', () => {
     await screen.findByTestId('analysis-case-select-静力学工况 1');
 
     await user.click(screen.getByTestId('analysis-case-duplicate-静力学工况 1'));
-    expect(
-      await screen.findByTestId('analysis-case-select-静力学工况 1 副本'),
-    ).toBeInTheDocument();
+    expect(await screen.findByTestId('analysis-case-select-静力学工况 1 副本')).toBeInTheDocument();
     let simulation = useDocumentStore.getState().document.simulation;
     expect(simulation?.cases).toHaveLength(2);
 

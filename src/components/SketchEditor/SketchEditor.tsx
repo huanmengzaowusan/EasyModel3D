@@ -314,20 +314,21 @@ export function SketchEditor() {
       ),
     }));
     setSelectedEntities((current) => current.filter((id) => id !== entityId));
-    setSelectedPoints((current) =>
-      current.filter((ref) => !ref.startsWith(entityId + '.')),
-    );
+    setSelectedPoints((current) => current.filter((ref) => !ref.startsWith(entityId + '.')));
   }, []);
 
   const handleSolve = useCallback(() => {
     const result = solveSketch(draft);
     setDraft(result.sketch);
     if (result.converged) {
-      setSolveSummary(`求解收敛：${result.iterations} 次迭代，最大残差 ${result.maxResidual.toExponential(2)}`);
+      setSolveSummary(
+        `求解收敛：${result.iterations} 次迭代，最大残差 ${result.maxResidual.toExponential(2)}`,
+      );
       setStatusMessage('草图求解已收敛', 'success');
       return;
     }
-    const detail = result.unsatisfied.length > 0 ? result.unsatisfied.join('；') : '存在未满足的约束';
+    const detail =
+      result.unsatisfied.length > 0 ? result.unsatisfied.join('；') : '存在未满足的约束';
     setSolveSummary(`未收敛：${detail}`);
     setStatusMessage(`草图未完全收敛：${detail}`, 'warning');
   }, [draft, setStatusMessage]);
@@ -494,9 +495,7 @@ export function SketchEditor() {
         </div>
 
         <aside className="em-sketch-editor__side">
-          <span className="em-sketch-editor__side-title">
-            几何（{draft.entities.length}）
-          </span>
+          <span className="em-sketch-editor__side-title">几何（{draft.entities.length}）</span>
           {draft.entities.length === 0 ? (
             <p className="em-sketch-editor__empty">尚未绘制几何体</p>
           ) : (
@@ -525,9 +524,7 @@ export function SketchEditor() {
             </ul>
           )}
 
-          <span className="em-sketch-editor__side-title">
-            约束（{draft.constraints.length}）
-          </span>
+          <span className="em-sketch-editor__side-title">约束（{draft.constraints.length}）</span>
           {draft.constraints.length === 0 ? (
             <p className="em-sketch-editor__empty">尚未添加约束</p>
           ) : (

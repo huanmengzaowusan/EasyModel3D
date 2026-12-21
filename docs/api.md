@@ -938,20 +938,20 @@ exportAnalysisReport(): Promise<ExportOutcome>;
 ### 渲染层
 
 - `engines/geometry/resultDisplayGeometry.ts`：`createResultSurfaceGeometry(mesh, result,
-  field, scale)` 生成变形 + 顶点色几何，并返回场量范围；不修改 `MeshData` 与结果数据。
+field, scale)` 生成变形 + 顶点色几何，并返回场量范围；不修改 `MeshData` 与结果数据。
 - `ModelLayer.setResultOverlay(objectId, geometry | null)`：云图覆盖层的生命周期由
   渲染层管理（替换 / 清除时释放 GPU 资源）；覆盖层存在时隐藏半透明表面、保留线框。
 - `ViewportEngine.setResultOverlay` → `viewportController.setResultOverlay`。
 
 ### 状态存储：`src/stores/resultStore.ts`
 
-| 字段               | 说明                                            |
-| ------------------ | ----------------------------------------------- |
-| `result`           | 最近一次真实求解结果；null 表示无结果           |
-| `log`              | 最近一次求解日志（失败也保留）                  |
-| `field`            | 云图场量（位移量值 / 分量 / von Mises）         |
-| `deformationScale` | 变形比例，1 = 真实比例，0 = 不变形，上限 20     |
-| `overlayVisible`   | 是否在视口显示云图                              |
+| 字段               | 说明                                        |
+| ------------------ | ------------------------------------------- |
+| `result`           | 最近一次真实求解结果；null 表示无结果       |
+| `log`              | 最近一次求解日志（失败也保留）              |
+| `field`            | 云图场量（位移量值 / 分量 / von Mises）     |
+| `deformationScale` | 变形比例，1 = 真实比例，0 = 不变形，上限 20 |
+| `overlayVisible`   | 是否在视口显示云图                          |
 
 ### IPC 与导出
 
@@ -965,20 +965,20 @@ exportAnalysisReport(): Promise<ExportOutcome>;
 `GeometryKernelError`（`NOT_READY` 映射 `KERNEL_NOT_READY`，`OPERATION_FAILED`
 映射 `KERNEL_OPERATION_FAILED`），不另建第二套内核错误体系。
 
-| 错误码 | 含义 | 主要产出位置 |
-| --- | --- | --- |
-| `VALIDATION_ERROR` | 输入校验失败（参数非法、工况未就绪等） | simulationService / meshService / caseEditor |
-| `PROJECT_IO_ERROR` | 工程文件读写失败（磁盘、权限、体积超限） | projectService（主进程 `readProjectFile` 含 256MB 上限） |
-| `PROJECT_FORMAT_ERROR` | 工程文件解析 / 迁移 / 校验失败 | projectService.loadContent |
-| `KERNEL_NOT_READY` | 几何内核未就绪 | kernelService / meshService |
-| `KERNEL_OPERATION_FAILED` | 内核运算失败 | meshService / cadService（沿用内核错误） |
-| `MESH_GENERATION_FAILED` | Gmsh 网格生成失败 | meshService |
-| `SOLVER_NOT_FOUND` | 未检测到 CalculiX | 主进程 solver IPC |
-| `SOLVER_FAILED` | 求解器运行失败（退出码异常、进程异常终止） | 主进程 solver IPC |
-| `SOLVER_TIMEOUT` | 求解超时（默认 300s，主进程终止） | 主进程 solver IPC |
-| `SOLVER_CANCELLED` | 求解被用户取消 | 主进程 solver IPC（取消登记表） |
-| `RESULT_PARSE_FAILED` | FRD 结果解析失败 | simulationService |
-| `RESULT_STALE` | 结果已过期 | resultModel 过期判定（1.1.0 扩展） |
+| 错误码                    | 含义                                       | 主要产出位置                                             |
+| ------------------------- | ------------------------------------------ | -------------------------------------------------------- |
+| `VALIDATION_ERROR`        | 输入校验失败（参数非法、工况未就绪等）     | simulationService / meshService / caseEditor             |
+| `PROJECT_IO_ERROR`        | 工程文件读写失败（磁盘、权限、体积超限）   | projectService（主进程 `readProjectFile` 含 256MB 上限） |
+| `PROJECT_FORMAT_ERROR`    | 工程文件解析 / 迁移 / 校验失败             | projectService.loadContent                               |
+| `KERNEL_NOT_READY`        | 几何内核未就绪                             | kernelService / meshService                              |
+| `KERNEL_OPERATION_FAILED` | 内核运算失败                               | meshService / cadService（沿用内核错误）                 |
+| `MESH_GENERATION_FAILED`  | Gmsh 网格生成失败                          | meshService                                              |
+| `SOLVER_NOT_FOUND`        | 未检测到 CalculiX                          | 主进程 solver IPC                                        |
+| `SOLVER_FAILED`           | 求解器运行失败（退出码异常、进程异常终止） | 主进程 solver IPC                                        |
+| `SOLVER_TIMEOUT`          | 求解超时（默认 300s，主进程终止）          | 主进程 solver IPC                                        |
+| `SOLVER_CANCELLED`        | 求解被用户取消                             | 主进程 solver IPC（取消登记表）                          |
+| `RESULT_PARSE_FAILED`     | FRD 结果解析失败                           | simulationService                                        |
+| `RESULT_STALE`            | 结果已过期                                 | resultModel 过期判定（1.1.0 扩展）                       |
 
 约定：
 

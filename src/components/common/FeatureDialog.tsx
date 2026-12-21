@@ -102,9 +102,7 @@ export function FeatureDialog({ request, onClose }: FeatureDialogProps) {
     >
       <p className="em-feature__lead">
         草图：{sketch ? sketch.name : request.sketchId}
-        {request.type === 'extrude'
-          ? '。拉伸方向垂直于草图平面。'
-          : '。轮廓绕所选轴旋转生成实体。'}
+        {request.type === 'extrude' ? '。拉伸方向垂直于草图平面。' : '。轮廓绕所选轴旋转生成实体。'}
       </p>
 
       <label className="em-feature__field">

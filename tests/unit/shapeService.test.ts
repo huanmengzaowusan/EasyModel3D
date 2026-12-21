@@ -188,9 +188,7 @@ function createSketch(id: string, width: number): SketchModelObject {
     kind: 'sketch',
     sketch: {
       plane: 'xy',
-      entities: [
-        { id: 'r1', kind: 'rectangle', corner: { x: 0, y: 0 }, width, height: 20 },
-      ],
+      entities: [{ id: 'r1', kind: 'rectangle', corner: { x: 0, y: 0 }, width, height: 20 }],
       constraints: [],
     },
     parameters: {},
@@ -255,13 +253,19 @@ describe('形状求值服务', () => {
   it('草图变化后特征自动重新求值（参数依赖更新）', () => {
     const featureObject = createFeature('feature-1', 'sketch-1', 5);
 
-    const before = shapeService.measure(featureObject, [createSketch('sketch-1', 10), featureObject]);
+    const before = shapeService.measure(featureObject, [
+      createSketch('sketch-1', 10),
+      featureObject,
+    ]);
     expect(before.ok).toBe(true);
     if (before.ok) {
       expect(before.value.volume).toBeCloseTo(1000, 6);
     }
 
-    const after = shapeService.measure(featureObject, [createSketch('sketch-1', 20), featureObject]);
+    const after = shapeService.measure(featureObject, [
+      createSketch('sketch-1', 20),
+      featureObject,
+    ]);
     expect(after.ok).toBe(true);
     if (after.ok) {
       expect(after.value.volume).toBeCloseTo(2000, 6);
@@ -327,7 +331,10 @@ describe('形状求值服务', () => {
   it('内核未就绪时返回可识别的 NOT_READY 错误', () => {
     kernelService.dispose();
     const featureObject = createFeature('feature-1', 'sketch-1', 5);
-    const result = shapeService.measure(featureObject, [createSketch('sketch-1', 10), featureObject]);
+    const result = shapeService.measure(featureObject, [
+      createSketch('sketch-1', 10),
+      featureObject,
+    ]);
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.error.code).toBe('NOT_READY');

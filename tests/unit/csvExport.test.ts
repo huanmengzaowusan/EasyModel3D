@@ -2,10 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createCantileverMesh } from '../helpers/cantileverMesh';
 import { buildSimulationResult } from '../../src/core/simulation/resultModel';
 import type { SimulationResult } from '../../src/core/simulation/resultModel';
-import {
-  buildDisplacementCsv,
-  buildStressCsv,
-} from '../../src/core/postprocess/csvExport';
+import { buildDisplacementCsv, buildStressCsv } from '../../src/core/postprocess/csvExport';
 import type { ParsedSolverResult } from '../../src/core/simulation/solverTypes';
 
 const mesh = createCantileverMesh({ length: 100, width: 10, height: 10, nx: 3, ny: 1, nz: 1 });
@@ -61,10 +58,7 @@ describe('buildDisplacementCsv', () => {
     expect(Number(first[4])).toBeCloseTo(0.01, 10);
     const last = lines[mesh.nodeCount].split(',');
     expect(Number(last[4])).toBeCloseTo(0.01 * mesh.nodeCount, 10);
-    expect(Number(last[7])).toBeCloseTo(
-      Math.hypot(0.01 * mesh.nodeCount, -0.001, 0.002),
-      6,
-    );
+    expect(Number(last[7])).toBeCloseTo(Math.hypot(0.01 * mesh.nodeCount, -0.001, 0.002), 6);
   });
 });
 

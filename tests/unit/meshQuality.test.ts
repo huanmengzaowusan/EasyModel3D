@@ -46,13 +46,7 @@ describe('网格质量汇总', () => {
 
   it('检测翻转单元并计入负体积数量', () => {
     // 第二个四面体是第一个沿 x 平移 10 后的翻转副本。
-    const positions = [
-      ...UNIT_TET_POSITIONS,
-      10, 0, 0,
-      11, 0, 0,
-      10, 1, 0,
-      10, 0, -1,
-    ];
+    const positions = [...UNIT_TET_POSITIONS, 10, 0, 0, 11, 0, 0, 10, 1, 0, 10, 0, -1];
     const tets = [...UNIT_TET, 4, 5, 6, 7];
     const summary = computeMeshQuality(positions, tets);
     expect(summary.tetCount).toBe(2);
@@ -63,13 +57,7 @@ describe('网格质量汇总', () => {
   });
 
   it('网格化体积等于各单元体积之和', () => {
-    const positions = [
-      ...UNIT_TET_POSITIONS,
-      10, 0, 0,
-      11, 0, 0,
-      10, 1, 0,
-      10, 0, 1,
-    ];
+    const positions = [...UNIT_TET_POSITIONS, 10, 0, 0, 11, 0, 0, 10, 1, 0, 10, 0, 1];
     const summary = computeMeshQuality(positions, [...UNIT_TET, 4, 5, 6, 7]);
     expect(summary.meshVolume).toBeCloseTo(1 / 3, 12);
   });

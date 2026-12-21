@@ -50,8 +50,7 @@ export function createResultSurfaceGeometry(
   const positions = new Float32Array(nodeCount * 3);
   const colors = new Float32Array(nodeCount * 3);
   for (let index = 0; index < nodeCount; index += 1) {
-    positions[index * 3] =
-      mesh.nodes[index * 3] + scale * result.displacement[index * 3];
+    positions[index * 3] = mesh.nodes[index * 3] + scale * result.displacement[index * 3];
     positions[index * 3 + 1] =
       mesh.nodes[index * 3 + 1] + scale * result.displacement[index * 3 + 1];
     positions[index * 3 + 2] =

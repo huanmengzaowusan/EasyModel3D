@@ -44,8 +44,7 @@ export interface SketchPointHandle {
 
 /** 约束草稿的创建结果。 */
 export type SketchConstraintDraft =
-  | { ok: true; constraint: SketchConstraint }
-  | { ok: false; error: string };
+  { ok: true; constraint: SketchConstraint } | { ok: false; error: string };
 
 /** 计算草图内容的包围盒；空草图返回默认方形范围。 */
 export function computeSketchBounds(sketch: SketchData): SketchBounds {

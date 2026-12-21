@@ -91,7 +91,9 @@ export function logAppError(
 ): void {
   const code = isAppError(error) ? error.code : 'UNCLASSIFIED';
   const stage = isAppError(error) ? error.stage : scope;
-  const contextParts = Object.entries(context ?? {}).map(([key, value]) => `${key}=${String(value)}`);
+  const contextParts = Object.entries(context ?? {}).map(
+    ([key, value]) => `${key}=${String(value)}`,
+  );
   const contextText = contextParts.length > 0 ? ` ${contextParts.join(' ')}` : '';
   const message = describeError(error, '无错误消息');
   // console.error 保留堆栈供诊断；用户界面永远只使用 describeError 的结果。

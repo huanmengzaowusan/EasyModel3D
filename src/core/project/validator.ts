@@ -12,10 +12,7 @@ import { findBuiltInMaterial } from '../materials/library';
 import { validateMaterial } from '../materials/validator';
 import type { MaterialSnapshot } from '../materials/types';
 import type { SketchPlane } from '../sketch/types';
-import {
-  isKnownBoundaryConditionKind,
-  isKnownLoadKind,
-} from '../simulation/types';
+import { isKnownBoundaryConditionKind, isKnownLoadKind } from '../simulation/types';
 import {
   MODEL_TREE_GROUPS,
   type LengthUnit,
@@ -144,9 +141,7 @@ function validateMeshData(value: unknown, label: string, errors: string[]): void
   const nodeTotal = Array.isArray(value['nodes']) ? value['nodes'].length / 3 : 0;
   const nodeCount = value['nodeCount'];
   const declaredNodeCount =
-    typeof nodeCount === 'number' && Number.isInteger(nodeCount) && nodeCount >= 0
-      ? nodeCount
-      : 0;
+    typeof nodeCount === 'number' && Number.isInteger(nodeCount) && nodeCount >= 0 ? nodeCount : 0;
   if (typeof nodeCount !== 'number' || !Number.isInteger(nodeCount) || nodeCount < 0) {
     errors.push(`${label}：mesh.nodeCount 必须是非负整数`);
   } else if (Array.isArray(value['nodes']) && value['nodes'].length !== declaredNodeCount * 3) {
@@ -156,7 +151,13 @@ function validateMeshData(value: unknown, label: string, errors: string[]): void
   }
   const maxNodeIndex = declaredNodeCount > 0 ? declaredNodeCount - 1 : 0;
   validateIndexArray(value['tets'], label, 'mesh.tets', maxNodeIndex, errors);
-  validateIndexArray(value['surfaceTriangles'], label, 'mesh.surfaceTriangles', maxNodeIndex, errors);
+  validateIndexArray(
+    value['surfaceTriangles'],
+    label,
+    'mesh.surfaceTriangles',
+    maxNodeIndex,
+    errors,
+  );
 
   const tetCount = value['tetCount'];
   if (typeof tetCount !== 'number' || !Number.isInteger(tetCount) || tetCount < 0) {
@@ -206,7 +207,15 @@ function validateMeshData(value: unknown, label: string, errors: string[]): void
       } else {
         seenTags.add(entityTag);
       }
-      if (validateIndexArray(group['triangleIndices'], groupLabel, 'triangleIndices', nodeTotal - 1, errors)) {
+      if (
+        validateIndexArray(
+          group['triangleIndices'],
+          groupLabel,
+          'triangleIndices',
+          nodeTotal - 1,
+          errors,
+        )
+      ) {
         const triangleCount = (group['triangleIndices'] as number[]).length;
         if (surfaceTriangleTotal > 0 && triangleCount > surfaceTriangleTotal) {
           errors.push(`${groupLabel}：triangleIndices 数量超过表面三角形总数`);
@@ -361,7 +370,9 @@ function requireExtreme(
     typeof item['value'] !== 'number' ||
     !Number.isFinite(item['value'])
   ) {
-    errors.push(`${label}：${key} 必须是合法的 { nodeIndex, value } 极值（nodeIndex 在节点范围内）`);
+    errors.push(
+      `${label}：${key} 必须是合法的 { nodeIndex, value } 极值（nodeIndex 在节点范围内）`,
+    );
   }
 }
 
@@ -377,7 +388,14 @@ function validatePersistedResult(value: unknown, label: string, warnings: string
     return;
   }
   const before = warnings.length;
-  for (const key of ['resultId', 'caseId', 'meshObjectId', 'solvedAt', 'inputSignature', 'sourceObjectSignature'] as const) {
+  for (const key of [
+    'resultId',
+    'caseId',
+    'meshObjectId',
+    'solvedAt',
+    'inputSignature',
+    'sourceObjectSignature',
+  ] as const) {
     requireNonEmptyString(value, key, label, warnings);
   }
   if (value['solverVersion'] !== null && typeof value['solverVersion'] !== 'string') {
@@ -402,7 +420,9 @@ function validatePersistedResult(value: unknown, label: string, warnings: string
       if (
         !Array.isArray(vonMises) ||
         vonMises.length !== nodeCount ||
-        (vonMises as unknown[]).some((entry) => typeof entry !== 'number' || !Number.isFinite(entry))
+        (vonMises as unknown[]).some(
+          (entry) => typeof entry !== 'number' || !Number.isFinite(entry),
+        )
       ) {
         warnings.push(`${label}：vonMises 必须是长度为 ${nodeCount} 的有限数字数组或 null`);
       }
@@ -411,7 +431,10 @@ function validatePersistedResult(value: unknown, label: string, warnings: string
     requireExtreme(value, 'maxVonMises', nodeCount, label, warnings);
     requireExtreme(value, 'minVonMises', nodeCount, label, warnings);
   }
-  if (!Array.isArray(value['warnings']) || value['warnings'].some((item) => typeof item !== 'string')) {
+  if (
+    !Array.isArray(value['warnings']) ||
+    value['warnings'].some((item) => typeof item !== 'string')
+  ) {
     warnings.push(`${label}：warnings 必须是字符串数组`);
   }
   const units = value['units'];
@@ -429,7 +452,12 @@ function validatePersistedResult(value: unknown, label: string, warnings: string
 }
 
 /** 校验 1.3 仿真容器（多工况 + 持久化结果）。 */
-function validateSimulationState(value: unknown, label: string, errors: string[], warnings: string[]): void {
+function validateSimulationState(
+  value: unknown,
+  label: string,
+  errors: string[],
+  warnings: string[],
+): void {
   if (!isPlainObject(value)) {
     errors.push(`${label}：simulation 必须是对象`);
     return;
@@ -462,7 +490,9 @@ function validateSimulationState(value: unknown, label: string, errors: string[]
   const activeCaseId = value['activeCaseId'];
   if (activeCaseId !== undefined && activeCaseId !== null) {
     if (typeof activeCaseId !== 'string' || !caseIds.has(activeCaseId)) {
-      warnings.push(`${label}：activeCaseId「${String(activeCaseId)}」不指向任何工况，将回退到第一个工况`);
+      warnings.push(
+        `${label}：activeCaseId「${String(activeCaseId)}」不指向任何工况，将回退到第一个工况`,
+      );
     }
   }
 
@@ -473,7 +503,9 @@ function validateSimulationState(value: unknown, label: string, errors: string[]
     validatePersistedResult(entry, resultLabel, warnings);
     if (isPlainObject(entry) && typeof entry['resultId'] === 'string') {
       if (resultIds.has(entry['resultId'])) {
-        warnings.push(`${resultLabel}：结果 ID「${entry['resultId']}」重复，该结果不可作为历史条目`);
+        warnings.push(
+          `${resultLabel}：结果 ID「${entry['resultId']}」重复，该结果不可作为历史条目`,
+        );
       }
       resultIds.add(entry['resultId']);
       const caseId = entry['caseId'];

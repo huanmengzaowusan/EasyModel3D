@@ -50,12 +50,7 @@ export function colorAt(t: number): RgbColor {
  * 把实际数值映射为颜色；min == max（常量场）或数值非法时取色带中点。
  */
 export function colorForValue(value: number, min: number, max: number): RgbColor {
-  if (
-    !Number.isFinite(value) ||
-    !Number.isFinite(min) ||
-    !Number.isFinite(max) ||
-    max - min <= 0
-  ) {
+  if (!Number.isFinite(value) || !Number.isFinite(min) || !Number.isFinite(max) || max - min <= 0) {
     return colorAt(0.5);
   }
   return colorAt((value - min) / (max - min));

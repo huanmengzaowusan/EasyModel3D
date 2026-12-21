@@ -86,7 +86,8 @@ for (const dep of prodDeps) {
   if (!fs.existsSync(pkgJsonPath)) continue;
   const meta = JSON.parse(fs.readFileSync(pkgJsonPath, 'utf8'));
   let license = meta.license ?? 'UNKNOWN';
-  if (Array.isArray(license)) license = license.map((i) => (typeof i === 'string' ? i : i.type)).join(', ');
+  if (Array.isArray(license))
+    license = license.map((i) => (typeof i === 'string' ? i : i.type)).join(', ');
   else if (typeof license === 'object' && license !== null) license = license.type;
   topLevel.push({ name: meta.name ?? dep, version: meta.version, license: String(license) });
   seenTop.add(`${meta.name}@${meta.version}`);
@@ -106,7 +107,11 @@ const transitive = dedupe(all).filter((row) => !seenTop.has(`${row.name}@${row.v
 const gplRisk = dedupe(all).filter((row) => /GPL/i.test(row.license));
 
 const table = (rows) =>
-  ['| 包名 | 版本 | 许可证 |', '| --- | --- | --- |', ...rows.map((r) => `| ${r.name} | ${r.version} | ${r.license} |`)].join('\n');
+  [
+    '| 包名 | 版本 | 许可证 |',
+    '| --- | --- | --- |',
+    ...rows.map((r) => `| ${r.name} | ${r.version} | ${r.license} |`),
+  ].join('\n');
 
 const md = `# 第三方依赖许可证报告
 
@@ -148,4 +153,6 @@ opencascade.js 的发布许可证为 **LGPL-2.1-only**（其内置 OpenCascade �
 
 fs.mkdirSync(path.join(root, 'docs'), { recursive: true });
 fs.writeFileSync(path.join(root, 'docs', 'third-party-licenses.md'), md, 'utf8');
-console.log(`已生成 docs/third-party-licenses.md：顶层 ${topLevel.length} 个，传递 ${transitive.length} 个，GPL 系 ${gplRisk.length} 个`);
+console.log(
+  `已生成 docs/third-party-licenses.md：顶层 ${topLevel.length} 个，传递 ${transitive.length} 个，GPL 系 ${gplRisk.length} 个`,
+);

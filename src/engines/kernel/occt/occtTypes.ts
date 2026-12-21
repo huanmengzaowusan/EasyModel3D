@@ -133,7 +133,10 @@ export interface OcctModule {
     Close(): void;
     Wire(): OcctShape;
   };
-  readonly BRepBuilderAPI_MakeFace_15: new (wire: OcctShape, onlyPlane: boolean) => {
+  readonly BRepBuilderAPI_MakeFace_15: new (
+    wire: OcctShape,
+    onlyPlane: boolean,
+  ) => {
     Face(): OcctShape;
   };
   readonly BRepBuilderAPI_MakeEdge_9: new (

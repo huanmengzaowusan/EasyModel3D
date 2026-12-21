@@ -108,7 +108,10 @@ export function setActiveCase(caseId: string): CaseOperationResult {
  *
  * 名称自动去重：与现有工况同名时追加序号。
  */
-export function createCaseForMesh(meshObjectId: string, baseName?: string): CaseOperationResult & {
+export function createCaseForMesh(
+  meshObjectId: string,
+  baseName?: string,
+): CaseOperationResult & {
   createdCase?: SimulationCase;
 } {
   const { document, state } = getState();
@@ -155,7 +158,9 @@ export function renameCase(caseId: string, name: string): CaseOperationResult {
 }
 
 /** 复制工况（含约束与载荷；不复制求解结果）。 */
-export function duplicateCase(caseId: string): CaseOperationResult & { createdCase?: SimulationCase } {
+export function duplicateCase(
+  caseId: string,
+): CaseOperationResult & { createdCase?: SimulationCase } {
   const { state } = getState();
   const target = findCaseInState(state, caseId);
   if (!target) {
@@ -250,10 +255,7 @@ export function validateCurrentCase(document?: ProjectDocument): SimulationValid
 }
 
 /** 校验任意工况草稿的结构（不依赖激活状态）。 */
-function validateCaseStructure(
-  document: ProjectDocument,
-  simulation: SimulationCase,
-): string[] {
+function validateCaseStructure(document: ProjectDocument, simulation: SimulationCase): string[] {
   const errors: string[] = [];
   if (!simulation.name.trim()) {
     errors.push('工况名称不能为空');

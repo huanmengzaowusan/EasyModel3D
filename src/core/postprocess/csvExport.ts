@@ -65,10 +65,7 @@ export function buildDisplacementCsv(mesh: MeshData, result: SimulationResult): 
  *
  * 结果没有应力数据时返回 null，由调用方给出明确提示。
  */
-export function buildStressCsv(
-  mesh: MeshData,
-  result: SimulationResult,
-): string | null {
+export function buildStressCsv(mesh: MeshData, result: SimulationResult): string | null {
   if (!result.vonMises) {
     return null;
   }

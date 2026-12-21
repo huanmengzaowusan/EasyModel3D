@@ -30,7 +30,11 @@ function makeCase(name = '工况 A', overrides: Partial<SimulationCase> = {}): S
   };
 }
 
-function makePersisted(caseId: string, resultId = 'result-1', solvedAt = '2026-12-20T08:00:00.000Z') {
+function makePersisted(
+  caseId: string,
+  resultId = 'result-1',
+  solvedAt = '2026-12-20T08:00:00.000Z',
+) {
   return createPersistedResult(
     {
       meshObjectId: 'mesh-1',
@@ -100,13 +104,22 @@ describe('工况编辑纯函数（1.1.0）', () => {
 
     const changedLoad = {
       ...a,
-      loads: [{ id: 'load-1', kind: 'force' as const, faceGroupEntityTags: [2], components: [0, -200, 0] as [number, number, number] }],
+      loads: [
+        {
+          id: 'load-1',
+          kind: 'force' as const,
+          faceGroupEntityTags: [2],
+          components: [0, -200, 0] as [number, number, number],
+        },
+      ],
     };
     expect(computeCaseInputSignature(changedLoad)).not.toBe(computeCaseInputSignature(a));
 
     const changedTags = {
       ...a,
-      boundaryConditions: [{ id: 'bc-1', kind: 'fixed-support' as const, faceGroupEntityTags: [3] }],
+      boundaryConditions: [
+        { id: 'bc-1', kind: 'fixed-support' as const, faceGroupEntityTags: [3] },
+      ],
     };
     expect(computeCaseInputSignature(changedTags)).not.toBe(computeCaseInputSignature(a));
   });

@@ -249,11 +249,7 @@ class ShapeService {
       return secondWorld;
     }
 
-    return geometryKernel.booleanOperation(
-      source.operation,
-      firstWorld.value,
-      secondWorld.value,
-    );
+    return geometryKernel.booleanOperation(source.operation, firstWorld.value, secondWorld.value);
   }
 
   /** 按草图的变换调整轮廓坐标。 */
@@ -347,7 +343,9 @@ class ShapeService {
    * 内核就绪后再次调用即可补齐。
    */
   async prepareGeometries(objects: ModelObject[]): Promise<void> {
-    const targets = objects.filter((object) => object.kind === 'solid' || object.kind === 'feature');
+    const targets = objects.filter(
+      (object) => object.kind === 'solid' || object.kind === 'feature',
+    );
     if (targets.length === 0) {
       return;
     }

@@ -71,7 +71,11 @@ describe('对象参数更新命令', () => {
       kind: 'sketch' as const,
       sketch: { plane: 'xy' as const, entities: [], constraints: [] },
       parameters: {},
-      transform: { position: [0, 0, 0] as [number, number, number], rotation: [0, 0, 0] as [number, number, number], scale: [1, 1, 1] as [number, number, number] },
+      transform: {
+        position: [0, 0, 0] as [number, number, number],
+        rotation: [0, 0, 0] as [number, number, number],
+        scale: [1, 1, 1] as [number, number, number],
+      },
       materialId: null,
       visible: true,
     };

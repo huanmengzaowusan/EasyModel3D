@@ -43,10 +43,7 @@ interface SignatureContext {
  * 循环依赖（布尔运算互相引用）会返回 `cycle:<id>`，
  * 不会无限递归。
  */
-export function computeObjectSignature(
-  object: ModelObject,
-  objects: ModelObject[],
-): string {
+export function computeObjectSignature(object: ModelObject, objects: ModelObject[]): string {
   const context: SignatureContext = {
     objects: new Map(objects.map((item) => [item.id, item])),
     stack: [],

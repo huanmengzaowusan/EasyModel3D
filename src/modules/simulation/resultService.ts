@@ -27,10 +27,7 @@ import {
   listCaseResults,
   removeResultFromState,
 } from '../../core/simulation/caseEditor';
-import {
-  buildDisplacementCsv,
-  buildStressCsv,
-} from '../../core/postprocess/csvExport';
+import { buildDisplacementCsv, buildStressCsv } from '../../core/postprocess/csvExport';
 import { buildAnalysisReport } from '../../core/postprocess/report';
 import { createResultSurfaceGeometry } from '../../engines/geometry/resultDisplayGeometry';
 import { getSimulationBridge } from '../../core/ipc/bridge';
@@ -137,9 +134,7 @@ export async function solveAndStore(): Promise<SolveOutcome> {
 
   const targetCaseId = outcome.caseId;
   const caseDefinition = simState.cases.find((item) => item.id === targetCaseId) ?? null;
-  const meshObject = caseDefinition
-    ? findMeshObject(document, caseDefinition.meshObjectId)
-    : null;
+  const meshObject = caseDefinition ? findMeshObject(document, caseDefinition.meshObjectId) : null;
   if (!caseDefinition || !meshObject) {
     useResultStore.getState().setLog(outcome.log ?? null);
     return {
@@ -159,9 +154,7 @@ export async function solveAndStore(): Promise<SolveOutcome> {
   }
 
   // 持久化：结果与工况、输入签名、源对象签名绑定，随工程保存。
-  const sourceObject = document.objects.find(
-    (item) => item.id === meshObject.mesh.sourceObjectId,
-  );
+  const sourceObject = document.objects.find((item) => item.id === meshObject.mesh.sourceObjectId);
   const sourceObjectSignature = sourceObject
     ? computeObjectSignature(sourceObject, document.objects)
     : meshObject.mesh.sourceSignature;
@@ -251,7 +244,11 @@ export function viewResult(resultId: string): { ok: boolean; errors: string[] } 
 }
 
 /** 删除一条历史结果；若正在显示则清空结果面板。 */
-export function deleteResult(resultId: string): { ok: boolean; errors: string[]; message?: string } {
+export function deleteResult(resultId: string): {
+  ok: boolean;
+  errors: string[];
+  message?: string;
+} {
   const current = useDocumentStore.getState();
   const simState = current.document.simulation;
   if (!simState) {
@@ -314,10 +311,7 @@ export function restoreResultsFromDocument(): void {
 /* ------------------------------------------------------------------ */
 
 /** 导出文件到磁盘（保存对话框 + 原子写入，文件操作在主进程）。 */
-async function exportTextFile(
-  content: string,
-  defaultName: string,
-): Promise<ExportOutcome> {
+async function exportTextFile(content: string, defaultName: string): Promise<ExportOutcome> {
   const bridge = getSimulationBridge();
   if (!bridge) {
     return {

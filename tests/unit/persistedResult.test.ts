@@ -10,7 +10,10 @@ import {
   summarizeResult,
   type PersistedSimulationResult,
 } from '../../src/core/simulation/resultModel';
-import { computeCaseInputSignature, createSimulationCase } from '../../src/core/simulation/caseEditor';
+import {
+  computeCaseInputSignature,
+  createSimulationCase,
+} from '../../src/core/simulation/caseEditor';
 import type { SimulationCase } from '../../src/core/simulation/types';
 import type { MeshData } from '../../src/core/simulation/types';
 
@@ -53,7 +56,9 @@ function makeMesh(overrides: Partial<MeshData> = {}): MeshData {
   };
 }
 
-function makePersisted(overrides: Partial<PersistedSimulationResult> = {}): PersistedSimulationResult {
+function makePersisted(
+  overrides: Partial<PersistedSimulationResult> = {},
+): PersistedSimulationResult {
   const caseDefinition = makeCase();
   return {
     ...createPersistedResult(
@@ -155,7 +160,9 @@ describe('evaluateResultStatus', () => {
 
   it('载荷或约束变化判定为 stale', () => {
     const mesh = makeMesh();
-    const modified = makeCase({ loads: [{ id: 'load-1', kind: 'force', faceGroupEntityTags: [2], components: [0, -500, 0] }] });
+    const modified = makeCase({
+      loads: [{ id: 'load-1', kind: 'force', faceGroupEntityTags: [2], components: [0, -500, 0] }],
+    });
     const evaluation = evaluateResultStatus(makePersisted(), {
       case: modified,
       mesh,

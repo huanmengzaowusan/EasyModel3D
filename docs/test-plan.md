@@ -383,17 +383,17 @@ MSH 2.2，再执行 `npm run test:gmsh`，并设置 `EM3D_GMSH_MSH=<output.msh �
 
 ### 后处理与报告（阶段 11）
 
-| 文件                                          | 用例 | 覆盖内容                                                                                     | 结果 |
-| --------------------------------------------- | ---- | -------------------------------------------------------------------------------------------- | ---- |
-| `tests/unit/resultModel.test.ts`              | 12   | 1 基节点号 → 0 基索引映射、位移量值、单元应力节点平均、极值、越界节点号失败、越界单元号警告、场量取值、范围、过期判定 | 通过 |
-| `tests/unit/colormap.test.ts`                 | 6    | jet 端点蓝低红高、非有限值与常量场取中点、CSS 渐变、图例刻度两端覆盖                        | 通过 |
-| `tests/unit/csvExport.test.ts`                | 4    | 位移 CSV 表头单位 / 行数 / 1 基节点号、数值抽查；应力 CSV 与无应力结果返回 null             | 通过 |
-| `tests/unit/report.test.ts`                   | 3    | 报告含求解器版本、网格信息、边界条件与载荷、材料、单位、极值节点号 1 基；无应力/无材料/版本未知时如实说明 | 通过 |
-| `tests/unit/resultDisplayGeometry.test.ts`    | 5    | 变形比例 1/0/2 的顶点位置、原始 `MeshData` 不被修改、顶点色与色带一致、表面三角形索引、缺场量返回 null | 通过 |
-| `tests/unit/modelLayer.test.ts`（更新）       | +3   | 云图覆盖层创建/替换/清除、覆盖层隐藏半透明表面、对象删除时同步清理覆盖层                      | 通过 |
-| `tests/unit/commands.test.ts`（更新）         | +1   | `analysis.solve` / `analysis.results` 由「未实现」转为已实现（阶段 11）                      | 通过 |
-| `tests/components/ResultsDialog.test.tsx`     | 6    | 空态指引、求解信息与 1 基极值节点号、场量/变形比例/云图开关写入状态、导出调用与状态提示、无应力导出禁用、过期警告与导出禁用 | 通过 |
-| `tests/integration/solverReal.test.ts`        | 1    | 真实求解链路（阶段 10 建立的入口）；结果展示链路可由 resultModel / resultDisplayGeometry 单测覆盖 | 通过（已配置 ccx 时） |
+| 文件                                       | 用例 | 覆盖内容                                                                                                                    | 结果                  |
+| ------------------------------------------ | ---- | --------------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| `tests/unit/resultModel.test.ts`           | 12   | 1 基节点号 → 0 基索引映射、位移量值、单元应力节点平均、极值、越界节点号失败、越界单元号警告、场量取值、范围、过期判定       | 通过                  |
+| `tests/unit/colormap.test.ts`              | 6    | jet 端点蓝低红高、非有限值与常量场取中点、CSS 渐变、图例刻度两端覆盖                                                        | 通过                  |
+| `tests/unit/csvExport.test.ts`             | 4    | 位移 CSV 表头单位 / 行数 / 1 基节点号、数值抽查；应力 CSV 与无应力结果返回 null                                             | 通过                  |
+| `tests/unit/report.test.ts`                | 3    | 报告含求解器版本、网格信息、边界条件与载荷、材料、单位、极值节点号 1 基；无应力/无材料/版本未知时如实说明                   | 通过                  |
+| `tests/unit/resultDisplayGeometry.test.ts` | 5    | 变形比例 1/0/2 的顶点位置、原始 `MeshData` 不被修改、顶点色与色带一致、表面三角形索引、缺场量返回 null                      | 通过                  |
+| `tests/unit/modelLayer.test.ts`（更新）    | +3   | 云图覆盖层创建/替换/清除、覆盖层隐藏半透明表面、对象删除时同步清理覆盖层                                                    | 通过                  |
+| `tests/unit/commands.test.ts`（更新）      | +1   | `analysis.solve` / `analysis.results` 由「未实现」转为已实现（阶段 11）                                                     | 通过                  |
+| `tests/components/ResultsDialog.test.tsx`  | 6    | 空态指引、求解信息与 1 基极值节点号、场量/变形比例/云图开关写入状态、导出调用与状态提示、无应力导出禁用、过期警告与导出禁用 | 通过                  |
+| `tests/integration/solverReal.test.ts`     | 1    | 真实求解链路（阶段 10 建立的入口）；结果展示链路可由 resultModel / resultDisplayGeometry 单测覆盖                           | 通过（已配置 ccx 时） |
 
 真实求解器下的云图端到端验证约定：在装有 `ccx.exe` 的机器执行
 `npm run test:solver`（`EM3D_CCX_PATH=<ccx.exe 完整路径>`）确认求解链路后，
@@ -402,16 +402,16 @@ MSH 2.2，再执行 `npm run test:gmsh`，并设置 `EM3D_GMSH_MSH=<output.msh �
 
 ## 1.1.0 阶段 B：多工况与结果持久化测试
 
-| 文件                                        | 用例 | 覆盖内容                                                                                     | 结果 |
-| ------------------------------------------- | ---- | -------------------------------------------------------------------------------------------- | ---- |
-| `tests/unit/caseCollection.test.ts`         | 13   | 工况创建/重命名/复制（新 ID、副本命名、条目隔离）、输入签名对内容敏感对名称顺序不敏感、容器 upsert/激活回退/删除工况连带结果/历史排序/单条删除 | 通过 |
-| `tests/unit/simulationStateMigration.test.ts` | 4  | 1.2 → 1.3：单工况包装为 cases[0] 并激活、时间戳补齐、无工况文件保持无仿真、迁移后可完整打开、1.3 往返一致 | 通过 |
-| `tests/unit/projectValidatorSimulation.test.ts` | 8 | 1.3 容器校验：合法通过、缺 cases/results 报错、缺时间戳报错、工况 ID 重复报错、激活悬空警告、损坏结果隔离警告、NaN 隔离、结果悬空引用警告 | 通过 |
-| `tests/unit/persistedResult.test.ts`        | 19   | createPersistedResult 追溯字段与单位、有效性判定全分支（valid/stale×4/corrupt×2/missing×2）、历史对比（同网格差值、不同网格 sameGrid=false、跨工况 sameCase=false）、摘要 | 通过 |
-| `tests/unit/caseServiceMulti.test.ts`       | 9    | 多工况服务：创建命名去重、切换、复制隔离、重命名、按 ID 更新与同名冲突、删除工况连带结果、删除网格清除工况与结果、工况间编辑隔离 | 通过 |
-| `tests/unit/resultServicePersistence.test.ts` | 9  | 结果持久化往返（保存 → loadProjectFile → 有效）、打开工程恢复结果面板、源几何修改过期且导出拒绝、载荷变化过期、显隐/改名不影响有效性、历史查看/对比/删除、resetResults | 通过 |
-| `tests/components/CaseManager.test.tsx`     | 4    | 工况列表 UI：保存后出现在列表、新建工况、复制与删除、切换后激活工况一致                      | 通过 |
-| 既有测试同步更新                            | —    | projectMigrations / projectLoad 迁移链追加 1.2 → 1.3；projectValidator 单工况夹具包装为容器；Analysis / ResultsDialog / documentStore / inpWriter / report / simulationValidator / solverReal 适配 SimulationCase 时间戳与 SimulationState 容器（断言强度不降低） | 通过 |
+| 文件                                            | 用例 | 覆盖内容                                                                                                                                                                                                                                                          | 结果 |
+| ----------------------------------------------- | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| `tests/unit/caseCollection.test.ts`             | 13   | 工况创建/重命名/复制（新 ID、副本命名、条目隔离）、输入签名对内容敏感对名称顺序不敏感、容器 upsert/激活回退/删除工况连带结果/历史排序/单条删除                                                                                                                    | 通过 |
+| `tests/unit/simulationStateMigration.test.ts`   | 4    | 1.2 → 1.3：单工况包装为 cases[0] 并激活、时间戳补齐、无工况文件保持无仿真、迁移后可完整打开、1.3 往返一致                                                                                                                                                         | 通过 |
+| `tests/unit/projectValidatorSimulation.test.ts` | 8    | 1.3 容器校验：合法通过、缺 cases/results 报错、缺时间戳报错、工况 ID 重复报错、激活悬空警告、损坏结果隔离警告、NaN 隔离、结果悬空引用警告                                                                                                                         | 通过 |
+| `tests/unit/persistedResult.test.ts`            | 19   | createPersistedResult 追溯字段与单位、有效性判定全分支（valid/stale×4/corrupt×2/missing×2）、历史对比（同网格差值、不同网格 sameGrid=false、跨工况 sameCase=false）、摘要                                                                                         | 通过 |
+| `tests/unit/caseServiceMulti.test.ts`           | 9    | 多工况服务：创建命名去重、切换、复制隔离、重命名、按 ID 更新与同名冲突、删除工况连带结果、删除网格清除工况与结果、工况间编辑隔离                                                                                                                                  | 通过 |
+| `tests/unit/resultServicePersistence.test.ts`   | 9    | 结果持久化往返（保存 → loadProjectFile → 有效）、打开工程恢复结果面板、源几何修改过期且导出拒绝、载荷变化过期、显隐/改名不影响有效性、历史查看/对比/删除、resetResults                                                                                            | 通过 |
+| `tests/components/CaseManager.test.tsx`         | 4    | 工况列表 UI：保存后出现在列表、新建工况、复制与删除、切换后激活工况一致                                                                                                                                                                                           | 通过 |
+| 既有测试同步更新                                | —    | projectMigrations / projectLoad 迁移链追加 1.2 → 1.3；projectValidator 单工况夹具包装为容器；Analysis / ResultsDialog / documentStore / inpWriter / report / simulationValidator / solverReal 适配 SimulationCase 时间戳与 SimulationState 容器（断言强度不降低） | 通过 |
 
 阶段 B 全量结果：`npm run verify` 通过（lint / typecheck / 595 用例，其中 4 个真实
 求解器集成用例在无 Gmsh/CalculiX 环境明确跳过）。

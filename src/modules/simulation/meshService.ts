@@ -33,10 +33,7 @@ export interface GenerateMeshResult {
   ok: boolean;
   /** 失败归类（1.0.1 错误处理规范）：校验失败、内核失败或网格生成失败。 */
   errorCode?:
-    | 'VALIDATION_ERROR'
-    | 'MESH_GENERATION_FAILED'
-    | 'KERNEL_NOT_READY'
-    | 'KERNEL_OPERATION_FAILED';
+    'VALIDATION_ERROR' | 'MESH_GENERATION_FAILED' | 'KERNEL_NOT_READY' | 'KERNEL_OPERATION_FAILED';
   errors: string[];
   warnings: string[];
   meshObject?: MeshModelObject;

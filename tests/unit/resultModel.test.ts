@@ -18,12 +18,13 @@ function createParsedResult(
   const displacement: FieldBlock = {
     name: 'DISP',
     components: ['D1', 'D2', 'D3', 'ALL'],
-    rows: mesh.nodes.length === 0
-      ? []
-      : Array.from({ length: nodeCount }, (_, index) => ({
-          entityId: index + 1,
-          values: [0.001 * (index + 1), 0, 0],
-        })),
+    rows:
+      mesh.nodes.length === 0
+        ? []
+        : Array.from({ length: nodeCount }, (_, index) => ({
+            entityId: index + 1,
+            values: [0.001 * (index + 1), 0, 0],
+          })),
   };
   if (overrides?.badNodeId !== undefined) {
     displacement.rows.push({ entityId: overrides.badNodeId, values: [1, 0, 0] });
@@ -136,11 +137,10 @@ describe('buildSimulationResult', () => {
   });
 
   it('单元号越界时跳过并给出警告', () => {
-    const built = buildSimulationResult(
-      createParsedResult(mesh, { badElementId: 2 }),
-      mesh,
-      { meshObjectId: 'mesh-1', solverVersion: null },
-    );
+    const built = buildSimulationResult(createParsedResult(mesh, { badElementId: 2 }), mesh, {
+      meshObjectId: 'mesh-1',
+      solverVersion: null,
+    });
     expect(built.ok).toBe(true);
     if (!built.ok) return;
     expect(built.value.warnings.some((message) => message.includes('超出网格范围'))).toBe(true);

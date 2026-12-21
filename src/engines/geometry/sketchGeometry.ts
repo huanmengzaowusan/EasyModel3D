@@ -18,11 +18,7 @@ import type { SketchData, SketchEntity, SketchPlane } from '../../core/sketch/ty
 export const SKETCH_CIRCLE_SEGMENTS = 64;
 
 /** 把草图实体展开为世界坐标线段顶点（成对写入）。 */
-function pushEntitySegments(
-  target: number[],
-  plane: SketchPlane,
-  entity: SketchEntity,
-): void {
+function pushEntitySegments(target: number[], plane: SketchPlane, entity: SketchEntity): void {
   const push = (x: number, y: number): void => {
     const point = mapSketchPoint(plane, x, y);
     target.push(point[0], point[1], point[2]);

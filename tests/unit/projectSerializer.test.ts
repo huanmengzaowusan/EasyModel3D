@@ -121,7 +121,9 @@ describe('工程文件序列化', () => {
           name: '静力学分析',
           meshObjectId: 'mesh-1',
           boundaryConditions: [{ id: 'bc-1', kind: 'fixed-support', faceGroupEntityTags: [1] }],
-          loads: [{ id: 'load-1', kind: 'force', faceGroupEntityTags: [1], components: [0, -100, 0] }],
+          loads: [
+            { id: 'load-1', kind: 'force', faceGroupEntityTags: [1], components: [0, -100, 0] },
+          ],
           createdAt: '2026-12-20T00:00:00.000Z',
           modifiedAt: '2026-12-20T00:00:00.000Z',
         },

@@ -449,13 +449,7 @@ export class OcctKernel implements GeometryKernel {
               continue;
             }
             indices.push(a, b, c);
-            accumulateNormal(
-              normals,
-              positions,
-              a,
-              b,
-              c,
-            );
+            accumulateNormal(normals, positions, a, b, c);
           }
         }
         explorer.Next();

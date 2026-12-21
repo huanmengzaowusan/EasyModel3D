@@ -311,8 +311,13 @@ describe('阶段 9 的网格与分析工况校验', () => {
 
   it('合法的网格对象通过校验', () => {
     const result = validateObjectEntry([
-      { ...base, id: 'body-1', kind: 'primitive', primitiveType: 'box',
-        parameters: { width: 10, height: 10, depth: 10 } },
+      {
+        ...base,
+        id: 'body-1',
+        kind: 'primitive',
+        primitiveType: 'box',
+        parameters: { width: 10, height: 10, depth: 10 },
+      },
       makeMeshObject(),
     ]);
     expect(result.ok).toBe(true);
@@ -373,8 +378,13 @@ describe('阶段 9 的网格与分析工况校验', () => {
     };
     const result = validateObjectEntry(
       [
-        { ...base, id: 'body-1', kind: 'primitive', primitiveType: 'box',
-          parameters: { width: 10, height: 10, depth: 10 } },
+        {
+          ...base,
+          id: 'body-1',
+          kind: 'primitive',
+          primitiveType: 'box',
+          parameters: { width: 10, height: 10, depth: 10 },
+        },
         makeMeshObject(),
       ],
       simulation,

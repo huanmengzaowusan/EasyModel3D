@@ -41,9 +41,18 @@ function makeValidSimulation() {
       minVonMises: { nodeIndex: 0, value: 1 },
       warnings: [],
     },
-    { resultId: 'result-1', caseId: 'case-1', inputSignature: 'sig-input', sourceObjectSignature: 'sig-src' },
+    {
+      resultId: 'result-1',
+      caseId: 'case-1',
+      inputSignature: 'sig-input',
+      sourceObjectSignature: 'sig-src',
+    },
   );
-  return { caseDefinition, persisted, state: { activeCaseId: 'case-1', cases: [caseDefinition], results: [persisted] } };
+  return {
+    caseDefinition,
+    persisted,
+    state: { activeCaseId: 'case-1', cases: [caseDefinition], results: [persisted] },
+  };
 }
 
 describe('1.3 仿真容器校验', () => {
@@ -58,7 +67,9 @@ describe('1.3 仿真容器校验', () => {
   it('缺少 cases / results 数组时报错', () => {
     const result = validateProjectFile(JSON.parse(createSimulationFileText({ cases: [] })));
     expect(result.ok).toBe(false);
-    expect(result.errors.some((message) => message.includes('simulation.results 必须是数组'))).toBe(true);
+    expect(result.errors.some((message) => message.includes('simulation.results 必须是数组'))).toBe(
+      true,
+    );
   });
 
   it('工况缺少时间戳时报错（1.3 起要求）', () => {
@@ -98,7 +109,9 @@ describe('1.3 仿真容器校验', () => {
       JSON.parse(createSimulationFileText({ ...state, results: [persisted, corrupted] })),
     );
     expect(result.ok).toBe(true);
-    expect(result.warnings.some((message) => message.includes('displacement 必须是长度为'))).toBe(true);
+    expect(result.warnings.some((message) => message.includes('displacement 必须是长度为'))).toBe(
+      true,
+    );
     expect(result.warnings.some((message) => message.includes('按「已损坏」处理'))).toBe(true);
   });
 

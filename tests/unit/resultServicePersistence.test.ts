@@ -18,7 +18,10 @@ import { useResultStore } from '../../src/stores/resultStore';
 import { loadProjectFile } from '../../src/core/project';
 import { serializeProjectFile } from '../../src/core/project/serializer';
 import { createPersistedResult } from '../../src/core/simulation/resultModel';
-import { computeCaseInputSignature, createSimulationCase } from '../../src/core/simulation/caseEditor';
+import {
+  computeCaseInputSignature,
+  createSimulationCase,
+} from '../../src/core/simulation/caseEditor';
 import { computeObjectSignature } from '../../src/core/cad/signature';
 import { createSampleMeshObject } from '../helpers/projectFixtures';
 import type { ModelObject, ProjectDocument } from '../../src/core/types/document';
@@ -37,12 +40,11 @@ function createBody(): ModelObject {
 }
 
 function buildPersisted(document: ProjectDocument, caseId: string) {
-  const meshObject = document.objects.find(
-    (item) => item.kind === 'mesh',
-  ) as Extract<ModelObject, { kind: 'mesh' }>;
-  const sourceObject = document.objects.find(
-    (item) => item.id === meshObject.mesh.sourceObjectId,
-  );
+  const meshObject = document.objects.find((item) => item.kind === 'mesh') as Extract<
+    ModelObject,
+    { kind: 'mesh' }
+  >;
+  const sourceObject = document.objects.find((item) => item.id === meshObject.mesh.sourceObjectId);
   return createPersistedResult(
     {
       meshObjectId: meshObject.id,
@@ -132,9 +134,7 @@ describe('结果持久化与恢复（1.1.0）', () => {
     });
 
     // 修改源对象（变换变化 → 签名变化）。
-    const body = useDocumentStore
-      .getState()
-      .document.objects.find((item) => item.id === 'body-1')!;
+    const body = useDocumentStore.getState().document.objects.find((item) => item.id === 'body-1')!;
     useDocumentStore.getState().updateObjectTransform(body.id, {
       position: [5, 0, 0],
       rotation: [0, 0, 0],
@@ -167,7 +167,14 @@ describe('结果持久化与恢复（1.1.0）', () => {
     // 修改载荷后签名变化。
     const modified = {
       ...caseDefinition,
-      loads: [{ id: 'load-9', kind: 'force' as const, faceGroupEntityTags: [1], components: [0, -999, 0] as [number, number, number] }],
+      loads: [
+        {
+          id: 'load-9',
+          kind: 'force' as const,
+          faceGroupEntityTags: [1],
+          components: [0, -999, 0] as [number, number, number],
+        },
+      ],
     };
     useDocumentStore.getState().setSimulation({
       activeCaseId: 'case-1',
@@ -234,10 +241,9 @@ describe('结果持久化与恢复（1.1.0）', () => {
   });
 
   it('resetResults 清空结果与日志', () => {
-    useResultStore.getState().setResult(
-      buildPersisted(useDocumentStore.getState().document, 'case-1'),
-      'log',
-    );
+    useResultStore
+      .getState()
+      .setResult(buildPersisted(useDocumentStore.getState().document, 'case-1'), 'log');
     resetResults();
     expect(useResultStore.getState().result).toBeNull();
     expect(useResultStore.getState().log).toBeNull();

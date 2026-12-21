@@ -4,14 +4,21 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ResultsDialog } from '../../src/components/ResultsDialog/ResultsDialog';
 import { useDocumentStore } from '../../src/stores/documentStore';
 import { useResultStore } from '../../src/stores/resultStore';
-import { buildSimulationResult, createPersistedResult } from '../../src/core/simulation/resultModel';
-import { computeCaseInputSignature, createSimulationCase } from '../../src/core/simulation/caseEditor';
+import {
+  buildSimulationResult,
+  createPersistedResult,
+} from '../../src/core/simulation/resultModel';
+import {
+  computeCaseInputSignature,
+  createSimulationCase,
+} from '../../src/core/simulation/caseEditor';
 import type { ParsedSolverResult } from '../../src/core/simulation/solverTypes';
 import { createSampleMeshObject } from '../helpers/projectFixtures';
 import type { MeshModelObject } from '../../src/core/types/document';
 
 vi.mock('../../src/modules/simulation/resultService', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../src/modules/simulation/resultService')>();
+  const actual =
+    await importOriginal<typeof import('../../src/modules/simulation/resultService')>();
   return {
     ...actual,
     exportDisplacementCsv: vi.fn(async () => ({
@@ -152,14 +159,10 @@ describe('分析结果面板（阶段 11）', () => {
     render(<ResultsDialog onClose={vi.fn()} />);
 
     await user.click(screen.getByTestId('results-export-displacement'));
-    await waitFor(() =>
-      expect(screen.getByTestId('results-status')).toHaveTextContent('位移.csv'),
-    );
+    await waitFor(() => expect(screen.getByTestId('results-status')).toHaveTextContent('位移.csv'));
 
     await user.click(screen.getByTestId('results-export-report'));
-    await waitFor(() =>
-      expect(screen.getByTestId('results-status')).toHaveTextContent('报告.md'),
-    );
+    await waitFor(() => expect(screen.getByTestId('results-status')).toHaveTextContent('报告.md'));
   });
 
   it('没有应力结果时应力导出与 von Mises 场量不可用', () => {

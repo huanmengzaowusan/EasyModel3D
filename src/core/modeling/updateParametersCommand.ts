@@ -21,13 +21,11 @@ import { validatePrimitiveParameters } from './primitiveSpecs';
 
 /** 参数更新结果。 */
 export type UpdateParametersResult =
-  | { ok: true; object: PrimitiveModelObject }
-  | { ok: false; errors: string[] };
+  { ok: true; object: PrimitiveModelObject } | { ok: false; errors: string[] };
 
 /** 通用参数更新结果（覆盖基础几何体与特征）。 */
 export type UpdateObjectParametersResult =
-  | { ok: true; object: ModelObject }
-  | { ok: false; errors: string[] };
+  { ok: true; object: ModelObject } | { ok: false; errors: string[] };
 
 /**
  * 更新基础几何体的尺寸参数。
@@ -69,9 +67,7 @@ export function updateObjectParametersCommand(
 ): UpdateObjectParametersResult {
   if (isPrimitiveObject(object)) {
     const result = updatePrimitiveParametersCommand(object, input);
-    return result.ok
-      ? { ok: true, object: result.object }
-      : { ok: false, errors: result.errors };
+    return result.ok ? { ok: true, object: result.object } : { ok: false, errors: result.errors };
   }
 
   if (isFeatureObject(object)) {
