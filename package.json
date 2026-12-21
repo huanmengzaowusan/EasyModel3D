@@ -28,7 +28,7 @@
     "test:coverage": "vitest run --coverage",
     "capture": "npm run build && electron scripts/capture-screenshot.cjs",
     "capture:viewport": "npm run build && electron scripts/verify-viewport.cjs",
-    "verify": "npm run lint && npm run typecheck && npm run test && npm run build",
+    "verify": "npm run lint && npm run typecheck && npm run format:check && npm run test && npm run build",
     "capture:modeling": "npm run build && electron scripts/verify-modeling.cjs",
     "capture:selection": "npm run build && electron scripts/verify-selection.cjs",
     "capture:project": "npm run build && electron scripts/verify-project.cjs",

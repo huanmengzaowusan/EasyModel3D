@@ -12,7 +12,7 @@
 
 ```bash
 npm install        # 安装依赖（首次）
-npm run verify     # lint + typecheck + test + build，发布前必须全绿
+npm run verify     # lint + typecheck + format:check + test + build，发布前必须全绿
 npm run dist       # 构建 + electron-builder 生成 NSIS 安装包
 ```
 
@@ -51,7 +51,9 @@ node_modules。排除后安装包体积约减半（opencascade.js 的 WASM 约 6
   常见安装目录（`Program Files/CalculiX` 等）；
 - 检测失败时在分析界面给出明确的安装指引，不静默降级、不使用模拟结果；
 - 求解在独立临时目录运行，支持取消、超时（默认 300 s）与进程清理；
-- 用户需自行安装 Gmsh 与 CalculiX 并加入 PATH，或在分析设置中手动指定路径。
+- 用户需自行安装 Gmsh 与 CalculiX 并加入 `PATH`。其中 Gmsh 还可在
+  「分析 → 前处理」面板中直接填写 `gmsh.exe` 路径；CalculiX 由 `PATH` 与
+  常见安装目录自动查找，无需在界面配置。
 
 因此本应用（MIT）与 GPL 求解器之间不构成聚合分发，许可证风险受控。
 详见 `docs/third-party-licenses.md`。
@@ -98,7 +100,7 @@ node_modules。排除后安装包体积约减半（opencascade.js 的 WASM 约 6
 
 ## 6. 发布前检查清单
 
-- [ ] `npm run verify` 全绿（lint、typecheck、全部单元测试、build）；
+- [ ] `npm run verify` 全绿（lint、typecheck、format:check、全部单元测试、build）；
 - [ ] `npm run dist` 成功产出安装包；
 - [ ] `release/win-unpacked/EasyModel 3D.exe` 冒烟启动正常；
 - [ ] 安装包在全新环境按第 4 节清单验证通过；
@@ -106,7 +108,15 @@ node_modules。排除后安装包体积约减半（opencascade.js 的 WASM 约 6
 - [ ] `CHANGELOG.md` 已更新本版本内容；
 - [ ] Git 提交并创建版本标签（`v<version>`）。
 
-## 7. 已知限制
+## 7. 发布记录
+
+| 版本  | 安装包                                | 大小             | SHA-256                                                            | 验证                                                                                                            |
+| ----- | ------------------------------------- | ---------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| 1.1.0 | `release/EasyModel3D-Setup-1.1.0.exe` | 132,773,455 字节 | `4D119D548163EEBE0036EE50BDFD72CF0DB1E914E35138A06D9A61802C7BCF59` | `release/win-unpacked/EasyModel 3D.exe` 冒烟启动通过：主窗口标题「未命名工程 - EasyModel 3D」，关闭后无残留进程 |
+
+> 安装包未做代码签名，校验值仅用于内部核对发布产物是否一致。
+
+## 8. 已知限制
 
 - 分析结果仅用于教学与学习，不作为实际工程安全认证依据；
 - 未做代码签名：安装时 SmartScreen 可能提示"未知发布者"，属正常现象；

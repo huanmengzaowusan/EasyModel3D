@@ -2,6 +2,38 @@
 
 本文件记录 EasyModel 3D 的显著变更，格式参考 Keep a Changelog。
 
+## [未发布] — 文档与工程收尾
+
+### 文档
+
+- README 重写为精简入口：能力概览表取代逐阶段功能清单，菜单命令名称与快捷键
+  与 `src/core/commands/registry.ts` 逐条核对；工程文件 schema 更正为 1.3；
+  「求解结果的工程文件持久化与多工况管理」从「未实现」移入「已实现」；
+  决策记录索引补齐 ADR-0013 / ADR-0014。
+- `docs/user-manual.md`：版本号更新到 1.1.0；更正 `Ctrl+0` 语义（重置布局，
+  而非适配模型）；「分析 → 网格」更正为「分析 → 前处理」，「分析 → 材料」更正为
+  「分析 → 材料库」；补记 `F1` 快捷键；明确 Gmsh 路径可在前处理面板指定，
+  CalculiX 由 `PATH` 与常见安装目录自动查找。
+- `docs/decisions/ADR-0013`：标注结果持久化与多工况已由 ADR-0014 及 1.1.0 实现。
+- `docs/audit/1.0.1-baseline.md`：追加「后续状态」小节，记录该报告中的历史缺口在
+  1.1.0 的处理结果，保留 1.0.1 当时的原始结论不改写。
+
+### 工程
+
+- 新增 `.editorconfig`：统一 UTF-8、LF 换行、2 空格缩进与文件末尾换行，
+  与 `.prettierrc.json` 保持一致。
+- 新增 `CONTRIBUTING.md`：提交规范、本地校验命令与实机验证脚本说明。
+- 格式化归一：`npm run format:check` 此前在 65 个文件上失败（阶段 8 ~ 1.1.0 新增代码
+  未统一执行 Prettier）。本次对全仓库执行 `prettier --write`，纯排版变更，
+  不改变任何运行逻辑；lint、typecheck、599 个测试用例与生产构建复跑全部通过。
+- `npm run verify` 增加 `format:check` 步骤，把格式校验纳入一条命令的发布门槛。
+- `.prettierignore` 补充 `.comate/` 与 `.vitest/`（工具产物目录，不参与格式化）。
+- 重新生成 `release/EasyModel3D-Setup-1.1.0.exe`（132,773,455 字节，
+  SHA-256 `4D119D548163EEBE0036EE50BDFD72CF0DB1E914E35138A06D9A61802C7BCF59`），
+  使安装包与收尾后的源码树一致；`release/win-unpacked/EasyModel 3D.exe`
+  冒烟启动通过（主窗口标题「未命名工程 - EasyModel 3D」，关闭后无残留进程）。
+  校验值记录在 `docs/packaging.md` 第 7 节。
+
 ## [1.1.0] — 2026-12-20 阶段 B：CAE 工程数据管理升级（多工况与结果持久化）
 
 ### 新增
