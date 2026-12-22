@@ -11,39 +11,23 @@ import { app, dialog, ipcMain, type BrowserWindow } from 'electron';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { IPC_CHANNELS } from './channels';
+import { buildOcctWasmCandidates } from './occtWasmPath';
 import { writeFileAtomic } from './projectFile';
 
 /** STEP 文件扩展名。 */
 const STEP_EXTENSIONS = ['step', 'stp'];
 
-/** 内核 wasm 在构建产物中的文件名（与 vite.config.ts 的资源命名规则一致）。 */
-const PACKAGED_WASM_FILE = path.join('..', 'renderer', 'assets', 'opencascade.wasm');
-
 /**
- * 定位几何内核的 wasm 文件。
+ * 读取几何内核 wasm 二进制。
  *
- * - 打包后：位于渲染进程构建产物中；
- * - 开发时：位于 node_modules 里。
+ * 候选路径由 buildOcctWasmCandidates 统一计算并有单元测试覆盖：
+ * wasm 路径算错会让打包后的参数化 CAD 整体不可用。
  */
-export function resolveOcctWasmPath(): string {
-  const packaged = path.join(__dirname, PACKAGED_WASM_FILE);
-  const development = path.join(
-    app.getAppPath(),
-    'node_modules',
-    'opencascade.js',
-    'dist',
-    'opencascade.wasm.wasm',
-  );
-  // 开发模式下渲染进程构建产物尚未生成，直接使用 node_modules 中的 wasm。
-  return app.isPackaged ? packaged : development;
-}
-
-/** 读取几何内核 wasm 二进制。 */
 export async function readOcctWasm(): Promise<{ ok: boolean; data?: Uint8Array; error?: string }> {
-  const candidates = [
-    path.join(__dirname, PACKAGED_WASM_FILE),
-    path.join(app.getAppPath(), 'node_modules', 'opencascade.js', 'dist', 'opencascade.wasm.wasm'),
-  ];
+  const candidates = buildOcctWasmCandidates({
+    moduleDir: __dirname,
+    appPath: app.getAppPath(),
+  });
   for (const candidate of candidates) {
     try {
       const data = await fs.readFile(candidate);

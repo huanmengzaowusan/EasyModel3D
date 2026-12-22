@@ -2,6 +2,48 @@
 
 本文件记录 EasyModel 3D 的显著变更，格式参考 Keep a Changelog。
 
+## [1.1.1] — 2026-12-22 参数化 CAD 内核修复与发布物料
+
+### 修复
+
+- **打包后几何内核 wasm 路径错误**（`electron/ipc/cad.ts`）：构建产物中的 wasm 实际位于
+  `dist/renderer/assets/opencascade.wasm`，主进程却按 `dist/electron/renderer/assets/...`
+  查找，node_modules 回退路径在打包后也不存在，结果是**安装版中的参数化 CAD 完全不可用**
+  （草图拉伸、STEP 导入导出、内核体积与表面积计算均无法工作）。
+  路径计算抽到 `electron/ipc/occtWasmPath.ts` 纯函数模块，并补充单元测试。
+- **生产构建 CSP 禁止 WebAssembly 编译**（`index.html`）：`script-src 'self'` 未放开
+  `'wasm-unsafe-eval'`，浏览器拒绝实例化 wasm 内核，渲染进程报
+  `CompileError: Compiling or instantiating WebAssembly module violates ...`
+  并连带中止几何内核。补充单元测试锁定该约束。
+
+### 验证
+
+- `npm run capture:cad` 实机验证由失败转为通过：几何内核就绪、草图拉伸生成特征、
+  属性面板给出内核精确体积与表面积、STEP 导出文件头为 `ISO-10303-21`、
+  STEP 导入后模型树新增「导入实体 1」。
+- `scripts/verify-cad.cjs` 的依赖文案断言改为精确匹配（原断言用 `includes`
+  会先命中「1 个特征依赖此草图」统计文案）。
+- 新增 `tests/unit/occtWasmPath.test.ts`、`tests/unit/rendererCsp.test.ts`。
+
+### 工程与发布
+
+- 新增 `.github/workflows/ci.yml`：lint、typecheck、format:check、测试与构建的持续校验。
+- 新增 `.github/workflows/release.yml`：推送 `v*` 标签时在 windows-latest 上构建 NSIS
+  安装包并发布为 GitHub Release 资产（安装包约 130 MB，超过仓库单文件 100 MB 上限，
+  因此只走 Releases 分发，不进入 Git 历史）。
+- 新增 `scripts/publish-release.ps1`：本地发布 Release 并上传安装包资产，
+  复用系统凭据管理器中的 GitHub 凭据，不落地明文口令。
+- 新增 `scripts/capture-readme.cjs`：采集 README 界面截图与演示动画帧，
+  截图全部来自真实运行的应用。
+- 新增 `docs/images/`：README 与文档使用的真实界面截图与演示动图。
+- electron-builder 补充 GitHub 发布配置（owner/repo）。
+
+### 文档
+
+- README 重写为三维引擎项目风格：徽章、演示动图、界面画廊、下载与发布说明、
+  路线图与已知限制。
+- `docs/packaging.md` 补充 Release 分发流程与 1.1.1 发布记录。
+
 ## [未发布] — 文档与工程收尾
 
 ### 文档

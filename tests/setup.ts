@@ -1,4 +1,20 @@
 import '@testing-library/jest-dom/vitest';
+import * as matchers from '@testing-library/jest-dom/matchers';
+import { beforeEach } from 'vitest';
+
+/**
+ * 注册 DOM 断言（toBeInTheDocument、toHaveTextContent 等）。
+ *
+ * 这里不能直接 import '@testing-library/jest-dom/vitest'：
+ * Vitest 5 中 setup 文件持有的 expect 与测试文件里的 expect 并非同一实例，
+ * 在 setup 里 extend 的断言在测试文件中不可用，会报
+ * “Invalid Chai property: toBeInTheDocument”。
+ * 因此在每个用例前用当前的全局 expect 重新注册断言。
+ */
+beforeEach(() => {
+  const current = (globalThis as unknown as { expect: { extend: (m: unknown) => void } }).expect;
+  current.extend(matchers);
+});
 
 /**
  * jsdom 不实现 WebGL：把画布上下文固定为 null，

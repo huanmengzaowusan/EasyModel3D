@@ -40,6 +40,27 @@ node_modules。排除后安装包体积约减半（opencascade.js 的 WASM 约 6
 - 创建桌面与开始菜单快捷方式；
 - 安装时展示 MIT 许可证文本。
 
+## 1.4 安装包分发（GitHub Releases）
+
+安装包约 130 MB，**超过 GitHub 仓库单文件 100 MB 硬上限**，因此：
+
+- `release/` 整个目录在 `.gitignore` 中，安装包不进入 Git 历史；
+- 安装包作为 **GitHub Release 资产**分发（单文件上限 2 GB）；
+- 仓库首页的「Releases」与 README 的下载链接均指向
+  `https://github.com/huanmengzaowusan/EasyModel3D/releases/latest`。
+
+两种发布方式：
+
+| 方式   | 触发方式              | 说明                                                                                                      |
+| ------ | --------------------- | --------------------------------------------------------------------------------------------------------- |
+| 自动化 | 推送 `v<版本号>` 标签 | `.github/workflows/release.yml` 在 windows-latest 上构建 NSIS 安装包、计算 SHA-256，并发布为 Release 资产 |
+| 手动   | 本地执行脚本          | `scripts/publish-release.ps1 -Tag v1.1.1`，复用系统凭据管理器中的 GitHub 凭据，不落地明文口令             |
+
+自动化发布依赖 `contents: write` 权限与仓库默认的 `GITHUB_TOKEN`；
+若仓库禁止工作流写入，需要在 Settings → Actions 中放开。
+
+每次发布都应附带 `SHA256SUMS.txt`，供下载方核对产物一致性。
+
 ## 2. 外部求解器打包策略（不捆绑）
 
 **Gmsh（网格）与 CalculiX（求解）不随安装包分发。**
@@ -113,6 +134,7 @@ node_modules。排除后安装包体积约减半（opencascade.js 的 WASM 约 6
 | 版本  | 安装包                                | 大小             | SHA-256                                                            | 验证                                                                                                            |
 | ----- | ------------------------------------- | ---------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
 | 1.1.0 | `release/EasyModel3D-Setup-1.1.0.exe` | 132,773,455 字节 | `4D119D548163EEBE0036EE50BDFD72CF0DB1E914E35138A06D9A61802C7BCF59` | `release/win-unpacked/EasyModel 3D.exe` 冒烟启动通过：主窗口标题「未命名工程 - EasyModel 3D」，关闭后无残留进程 |
+| 1.1.1 | `release/EasyModel3D-Setup-1.1.1.exe` | 132,774,178 字节 | `AD7B97FC8D5C71AE5FAA2E1411B42F46C6CF47D9F8F7A1236FFEC21A258AB416` | `npm run verify:package` 全部通过（wasm 路径、CSP、产物体积）；`win-unpacked/EasyModel 3D.exe` 冒烟启动通过：主窗口标题「未命名工程 - EasyModel 3D」；已发布为 GitHub Release `v1.1.1` |
 
 > 安装包未做代码签名，校验值仅用于内部核对发布产物是否一致。
 

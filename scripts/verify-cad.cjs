@@ -335,8 +335,10 @@ async function runCadPhase() {
     if (report.afterFeature.objectCount !== '2 个对象') {
       throw new Error(`创建特征后对象数量不符：${report.afterFeature.objectCount}`);
     }
-    const featureDependency = report.afterFeature.dependencies.find((text) =>
-      text.includes('草图'),
+    // 依赖文案有两条：一条统计被引用数量，一条说明特征来源。
+    // 这里要精确匹配来源文案，不能用 includes，否则会先命中统计文案。
+    const featureDependency = report.afterFeature.dependencies.find(
+      (text) => text === '基于「草图」',
     );
     if (!featureDependency || !featureDependency.includes('基于「草图」')) {
       throw new Error(`特征依赖文案不符：${JSON.stringify(report.afterFeature.dependencies)}`);

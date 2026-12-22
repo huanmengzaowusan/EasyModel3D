@@ -1,0 +1,75 @@
+name: Release
+
+# 推送版本标签即可构建 Windows 安装包并发布到 GitHub Releases。
+# 安装包（约 130 MB）超出 GitHub 仓库单文件 100 MB 上限，
+# 因此只作为 Release 资产分发，不进入 Git 历史。
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '要发布的版本标签，例如 v1.1.0'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: 构建并发布 Windows 安装包
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - name: 安装 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: 安装依赖
+        run: npm ci
+
+      - name: 质量校验
+        run: npm run lint && npm run typecheck && npm run format:check && npm test
+
+      - name: 构建 NSIS 安装包
+        run: npm run dist
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: 计算校验和
+        run: |
+          Get-ChildItem release\*.exe | ForEach-Object {
+            $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash
+            "$($_.Name)  $hash" | Out-File -FilePath release\SHA256SUMS.txt -Encoding utf8 -Append
+          }
+          Get-Content release\SHA256SUMS.txt
+
+      - name: 上传到 GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.tag || github.ref_name }}
+          name: EasyModel 3D ${{ github.event.inputs.tag || github.ref_name }}
+          draft: false
+          prerelease: false
+          files: |
+            release/EasyModel3D-Setup-*.exe
+            release/SHA256SUMS.txt
+          body: |
+            ## EasyModel 3D ${{ github.event.inputs.tag || github.ref_name }}
+
+            面向初学者的轻量级三维 CAD/CAE 建模软件（Windows 桌面端）。
+
+            - 安装包：`EasyModel3D-Setup-<版本号>.exe`（NSIS，x64）
+            - 校验和：`SHA256SUMS.txt`
+
+            > Gmsh 与 CalculiX 为 GPL 外部程序，不随安装包分发，请自行安装。
+
+            完整说明见 [README](https://github.com/${{ github.repository }}#readme)。
